@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Haptic Designer — как запустить</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 32rem;
+        margin: 2rem auto;
+        line-height: 1.5;
+        padding: 0 1rem;
+      }
+      code {
+        background: #eee;
+        padding: 0.1em 0.35em;
+        border-radius: 4px;
+      }
+      .warn {
+        background: #fff3cd;
+        border: 1px solid #ffc107;
+        padding: 1rem;
+        border-radius: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Haptic Designer</h1>
+    <div class="warn">
+      Файл <code>index.html</code> в корне — только для разработки. Если открыть его
+      двойным щелчком, экран будет <strong>пустым</strong>: нужен локальный сервер (см. ниже).
+    </div>
+    <h2>Способ 1 (рекомендуется)</h2>
+    <p>Дважды щёлкните по файлу:</p>
+    <p><strong>Start Haptic Designer.bat</strong></p>
+    <p>Откроется браузер на <code>http://localhost:5173</code>.</p>
+    <h2>Способ 2 (готовая сборка)</h2>
+    <p>
+      Запустите <strong>Open Offline.bat</strong> — соберёт проект и поднимет сервер на
+      <code>http://127.0.0.1:4173</code>. Не открывайте <code>dist\index.html</code> напрямую:
+      Chrome блокирует такие приложения.
+    </p>
+    <h2>Способ 3</h2>
+    <p>В терминале в папке проекта:</p>
+    <pre>npm install
+npm run dev</pre>
+  </body>
+</html>
