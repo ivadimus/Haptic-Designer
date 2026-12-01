@@ -1831,6 +1831,8 @@ body {
   --haptic-identity-gap: 0.2rem;
   /** Доп. зазор между номером и identity-разделителем (только слева у divider) */
   --haptic-number-divider-extra: 0.6rem;
+  /** Одинаковый зазор: разделитель ↔ timecode ↔ разделитель */
+  --haptic-timecode-flank-gap: calc(var(--haptic-identity-gap) / 2);
   /** Play | divider | delete и divider | plus — один симметричный зазор */
   --haptic-compact-divider-gap: calc(var(--haptic-uniform-gap) / 2 + 0.2rem);
   /** Сдвиг номера влево (negative margin на identity); не margin-left у title — там был text-align:right */
@@ -1961,9 +1963,39 @@ body {
   align-self: stretch;
   margin-top: -0.2rem;
   margin-bottom: -0.2rem;
-  margin-right: calc(var(--haptic-identity-gap) / 2);
-  margin-left: calc(var(--haptic-identity-gap) / 2 + var(--haptic-number-divider-extra));
   background: rgba(255, 255, 255, 0.16);
+}
+
+.editor-haptic-stack .compact-haptic-identity-divider--before-timecode {
+  margin-left: calc(var(--haptic-identity-gap) / 2 + var(--haptic-number-divider-extra));
+  margin-right: var(--haptic-timecode-flank-gap);
+}
+
+.editor-haptic-stack .compact-haptic-identity-divider--after-timecode {
+  margin-left: var(--haptic-timecode-flank-gap);
+  margin-right: calc(var(--haptic-identity-gap) / 2);
+}
+
+.editor-haptic-stack .compact-haptic-timecode.compact-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: calc(5.25ch + 0.76rem);
+  min-width: calc(5.25ch + 0.76rem);
+  max-width: calc(5.25ch + 0.76rem);
+  padding: 0 0.38rem;
+  white-space: nowrap;
+  cursor: text;
+  color: #fff;
+  font-weight: 600;
+  font-variant-numeric: proportional-nums;
+  font-feature-settings: "tnum" off;
+}
+
+.editor-haptic-stack .compact-haptic-timecode.compact-num.compact-num--filled {
+  color: #fff;
 }
 
 .editor-haptic-stack .compact-haptic-title {
@@ -1971,6 +2003,7 @@ body {
   text-align: right;
   margin: 0;
   min-width: 1.05rem;
+  color: #fff;
   font-variant-numeric: proportional-nums;
   font-feature-settings: "tnum" off;
   transform: translateX(0.05rem);

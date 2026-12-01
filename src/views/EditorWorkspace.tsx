@@ -17,11 +17,7 @@ import { resumeAudio } from "../lib/hapticAudio";
 import { buildAutoEvent } from "../lib/hapticDefaults";
 import { resetPlayedIfAtStart, syncHapticsOnTime } from "../lib/hapticPlayback";
 import { detectKeyMoments } from "../lib/videoAnalysis";
-import {
-  downloadBlob,
-  exportVideoWithHapticOverlays,
-  safeExportFilename,
-} from "../lib/videoExport";
+import { downloadExportArtifacts, exportHapticBundle } from "../lib/videoExport";
 import {
   displayProjectName,
   projectVideoFrameAspect,
@@ -450,10 +446,22 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
     try {
       const blob = await getVideoBlob(projectId, videoId);
       if (!blob) throw new Error("Video missing from storage.");
-      const out = await exportVideoWithHapticOverlays(blob, events, (p) =>
+      const bundle = await exportHapticBundle(blob, events, projectName, (p) =>
         setExportProgress(p.progress)
       );
-      downloadBlob(out, safeExportFilename(projectName));
+      await downloadExportArtifacts(bundle);
+      const notes = [...bundle.imageWarnings];
+      if (!bundle.pptxBlob) {
+        notes.push("PowerPoint file was not created; other downloads succeeded.");
+      } else if (bundle.pptxVideoSlideNote) {
+        notes.push(bundle.pptxVideoSlideNote);
+      }
+      if (notes.length > 0) {
+        console.warn("Export notes:", notes);
+        window.alert(
+          `Export finished with ${notes.length} note(s). Downloads: ZIP (video + PNGs), separate .webm, each PNG, and PowerPoint when available.\n\n${notes.join("\n\n")}`
+        );
+      }
     } catch (e) {
       console.error(e);
       window.alert(
@@ -658,6 +666,16 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
                   setEvents((prev) =>
                     prev.map((e) => (e.id === ev.id ? { ...e, ...patch } : e))
                   );
+                }}
+                maxDuration={duration}
+                onTimeCommit={(timeSec) => {
+                  onSeek(timeSec);
+                  setEvents((prev) =>
+                    reassignHapticSequences(
+                      prev.map((e) => (e.id === ev.id ? { ...e, timeSec } : e))
+                    )
+                  );
+                  setSelectedId(ev.id);
                 }}
                 onClose={() => {
                   setEvents((prev) =>

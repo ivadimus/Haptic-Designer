@@ -305,6 +305,18 @@ export function getActiveHapticAtTime(
   return null;
 }
 
+/** Export burn-in: all markers in the same whole second, while playback is inside that second. */
+export function getSameSecondHapticsForExport(
+  timeSec: number,
+  events: HapticEvent[]
+): HapticEvent[] {
+  const sec = Math.floor(timeSec);
+  if (timeSec < sec || timeSec >= sec + 1) return [];
+  const inSecond = events.filter((e) => Math.floor(e.timeSec) === sec);
+  if (inSecond.length < 2) return [];
+  return sortEventsBySequence(inSecond);
+}
+
 /** Style label shown in the compact haptic row (e.g. Impact Rigid). */
 export function formatHapticOverlayName(ev: HapticEvent): string {
   if (ev.category === "impact") {

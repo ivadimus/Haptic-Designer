@@ -23,10 +23,51 @@ type Props = {
   hapticNumber: number;
   isSelected?: boolean;
   isStoppedAt?: boolean;
+  maxDuration?: number;
   onSelect?: () => void;
   onChange: (patch: Partial<HapticEvent>) => void;
+  /** Seek playhead + move marker (same as timeline drag). */
+  onTimeCommit: (timeSec: number) => void;
   onClose: () => void;
 };
+
+/** M:SS for compact row only (matches player scrubber); overlay keeps decimal seconds. */
+function formatCompactRowTimecode(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m}:${s.toString().padStart(2, "0")}`;
+}
+
+function sanitizeTimecodeInput(raw: string): string {
+  return raw.replace(/[^\d:]/g, "");
+}
+
+/** Parse M:S or M:SS; returns whole seconds or null if invalid. */
+function parseCompactRowTimecode(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const match = /^(\d+):(\d{1,2})$/.exec(trimmed);
+  if (!match) return null;
+  const minutes = Number(match[1]);
+  const seconds = Number(match[2]);
+  if (!Number.isFinite(minutes) || !Number.isFinite(seconds) || seconds >= 60) {
+    return null;
+  }
+  return minutes * 60 + seconds;
+}
+
+function clampRowTimeSec(sec: number, maxDuration?: number): number {
+  const lo = 0;
+  const hasDuration =
+    maxDuration !== undefined && Number.isFinite(maxDuration) && maxDuration > 0;
+  const hi = hasDuration ? maxDuration! : Number.POSITIVE_INFINITY;
+  return Math.min(hi, Math.max(lo, sec));
+}
+
+function resolveTimecodeBaseSec(draft: string, fallbackSec: number): number {
+  const parsed = parseCompactRowTimecode(draft);
+  return parsed !== null ? parsed : fallbackSec;
+}
 
 function digitsOnly(raw: string): string {
   return raw.replace(/[^\d]/g, "");
@@ -54,14 +95,22 @@ export function CompactHapticEditor({
   isStoppedAt,
   onSelect,
   onChange,
+  onTimeCommit,
+  maxDuration,
   onClose,
 }: Props) {
   const [drafts, setDrafts] = useState<PhaseDrafts>({ repeats: [], delays: [] });
+  const [timeDraft, setTimeDraft] = useState("");
 
   useEffect(() => {
     if (!event) return;
     setDrafts(phasesToDrafts(event));
   }, [event?.id, event?.pulseCount, event?.delayMs, event?.patternPhases]);
+
+  useEffect(() => {
+    if (!event) return;
+    setTimeDraft(formatCompactRowTimecode(event.timeSec));
+  }, [event?.id, event?.timeSec]);
 
   if (!event) return null;
 
@@ -139,6 +188,28 @@ export function CompactHapticEditor({
 
   const stopBubble = (e: React.SyntheticEvent) => e.stopPropagation();
 
+  const commitTimecode = (raw: string) => {
+    const parsed = parseCompactRowTimecode(raw);
+    if (parsed === null) {
+      setTimeDraft(formatCompactRowTimecode(event.timeSec));
+      return;
+    }
+    const clamped = clampRowTimeSec(parsed, maxDuration);
+    setTimeDraft(formatCompactRowTimecode(clamped));
+    if (Math.abs(clamped - event.timeSec) > 0.0005) {
+      onTimeCommit(clamped);
+    }
+  };
+
+  const nudgeTimecodeBySec = (deltaSec: number) => {
+    const base = resolveTimecodeBaseSec(timeDraft, event.timeSec);
+    const next = clampRowTimeSec(base + deltaSec, maxDuration);
+    setTimeDraft(formatCompactRowTimecode(next));
+    if (Math.abs(next - event.timeSec) > 0.0005) {
+      onTimeCommit(next);
+    }
+  };
+
   return (
     <div className="compact-haptic-outer">
       <section
@@ -153,7 +224,35 @@ export function CompactHapticEditor({
               {hapticNumber}
             </span>
             <span
-              className="compact-haptic-identity-divider"
+              className="compact-haptic-identity-divider compact-haptic-identity-divider--before-timecode"
+              role="presentation"
+              aria-hidden
+            />
+            <input
+              type="text"
+              inputMode="numeric"
+              className="compact-num compact-haptic-timecode"
+              value={timeDraft}
+              aria-label={`Haptic time M:SS, ${formatCompactRowTimecode(event.timeSec)}`}
+              onPointerDown={stopBubble}
+              onChange={(e) => setTimeDraft(sanitizeTimecodeInput(e.target.value))}
+              onBlur={() => commitTimecode(timeDraft)}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  nudgeTimecodeBySec(1);
+                  return;
+                }
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  nudgeTimecodeBySec(-1);
+                  return;
+                }
+                if (e.key === "Enter") e.currentTarget.blur();
+              }}
+            />
+            <span
+              className="compact-haptic-identity-divider compact-haptic-identity-divider--after-timecode"
               role="presentation"
               aria-hidden
             />
