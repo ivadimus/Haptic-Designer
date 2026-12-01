@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { IconEdit, IconTrash } from "./icons";
+import { IconTrash } from "./icons";
 import type { Project } from "../types/project";
-import { projectTotalDuration } from "../types/project";
+import { formatProjectCardDate } from "../types/project";
 
-type ProjectDraft = Pick<Project, "name" | "description" | "createdBy" | "updatedAt">;
+type ProjectDraft = Pick<Project, "name" | "description" | "createdBy">;
 
 type Props = {
   project: Project;
@@ -11,6 +11,8 @@ type Props = {
   onChange: (patch: Partial<Project>) => void;
   onSave: () => void;
   onDelete?: () => void;
+  /** Home detail: open project in editor (existing projects only). */
+  onOpen?: () => void;
   /** Editor hero: rounded panel, capped height (set via CSS var on parent). */
   variant?: "default" | "editor";
   onExport?: () => void;
@@ -24,7 +26,6 @@ function snapshotProject(project: Project): ProjectDraft {
     name: project.name,
     description: project.description,
     createdBy: project.createdBy,
-    updatedAt: project.updatedAt,
   };
 }
 
@@ -32,8 +33,7 @@ function projectDraftsEqual(a: ProjectDraft, b: ProjectDraft): boolean {
   return (
     a.name === b.name &&
     a.description === b.description &&
-    a.createdBy === b.createdBy &&
-    a.updatedAt === b.updatedAt
+    a.createdBy === b.createdBy
   );
 }
 
@@ -43,15 +43,15 @@ export function ProjectDetailPanel({
   onChange,
   onSave,
   onDelete,
+  onOpen,
   variant = "default",
   onExport,
   exporting = false,
   exportProgress = 0,
-  exportDisabled = false,
+  exportDisabled = true,
 }: Props) {
   const headerTitle = isNew ? "New Project" : project.name || "Untitled project";
-  const dateVal = project.updatedAt.slice(0, 10);
-  const totalMin = Math.round(projectTotalDuration(project) / 60);
+  const exportBlocked = exportDisabled || exporting;
   const canCreate =
     project.name.trim().length > 0 &&
     project.createdBy.trim().length > 0 &&
@@ -60,25 +60,22 @@ export function ProjectDetailPanel({
     project.name.trim().length > 0 && project.createdBy.trim().length > 0;
 
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
-  const [editBaseline, setEditBaseline] = useState<ProjectDraft | null>(null);
+  const [savedBaseline, setSavedBaseline] = useState<ProjectDraft | null>(null);
+  const [saveGeneration, setSaveGeneration] = useState(0);
   const displayName = project.name.trim() || "Untitled project";
-  const fieldsDisabled = !isNew && !isEditing;
   const hasEdits =
-    isEditing &&
-    editBaseline !== null &&
-    !projectDraftsEqual(snapshotProject(project), editBaseline);
+    !isNew &&
+    savedBaseline !== null &&
+    !projectDraftsEqual(snapshotProject(project), savedBaseline);
 
   useEffect(() => {
-    setIsEditing(false);
-    setEditBaseline(null);
     setDeleteConfirmOpen(false);
-  }, [project.id, isNew]);
-
-  const startEditing = () => {
-    setEditBaseline(snapshotProject(project));
-    setIsEditing(true);
-  };
+    if (isNew) {
+      setSavedBaseline(null);
+      return;
+    }
+    setSavedBaseline(snapshotProject(project));
+  }, [project.id, isNew, saveGeneration]);
 
   const confirmDelete = () => {
     setDeleteConfirmOpen(false);
@@ -87,63 +84,37 @@ export function ProjectDetailPanel({
 
   const handleUpdate = () => {
     onSave();
-    setIsEditing(false);
-    setEditBaseline(null);
+    setSaveGeneration((g) => g + 1);
   };
 
   return (
     <aside
       className={`project-detail${variant === "editor" ? " project-detail--editor" : ""}`}
     >
-      <header className="detail-header">
-        <h2 className="detail-title">{headerTitle}</h2>
-        {!isNew && (
-          <div className="detail-header-tools">
-            <button
-              type="button"
-              className={`detail-edit-icon${isEditing ? " detail-edit-icon--active" : ""}`}
-              onClick={startEditing}
-              aria-label="Edit project"
-              title="Edit project"
-            >
-              <IconEdit className="detail-edit-icon-svg" />
-            </button>
-            {onDelete && (
-              <button
-                type="button"
-                className="detail-delete-icon"
-                onClick={() => setDeleteConfirmOpen(true)}
-                aria-label="Delete project"
-                title="Delete project"
-              >
-                <IconTrash className="detail-delete-icon-svg" />
-              </button>
-            )}
-          </div>
-        )}
-      </header>
+      {variant !== "editor" && (
+        <header className="detail-header">
+          <h2 className="detail-title">{headerTitle}</h2>
+        </header>
+      )}
 
       <div
         className={`detail-body${variant === "editor" ? " detail-body--editor" : " app-scroll"}`}
       >
-        {variant !== "editor" && (
-          <label className="detail-field">
-            Project name
-            <input
-              value={project.name}
-              readOnly={fieldsDisabled}
-              aria-readonly={fieldsDisabled}
-              onChange={(e) => onChange({ name: e.target.value })}
-            />
-          </label>
-        )}
+        <label className="detail-field">
+          Project name
+          <input
+            value={project.name}
+            onChange={(e) => onChange({ name: e.target.value })}
+            {...(variant === "editor"
+              ? { placeholder: "Untitled project" }
+              : {})}
+          />
+        </label>
         <label className="detail-field">
           Description
           <textarea
             rows={variant === "editor" ? 2 : 3}
             value={project.description}
-            readOnly={fieldsDisabled}
-            aria-readonly={fieldsDisabled}
             onChange={(e) => onChange({ description: e.target.value })}
           />
         </label>
@@ -153,25 +124,28 @@ export function ProjectDetailPanel({
               <span className="detail-field-label">Created by</span>
               <input
                 value={project.createdBy}
-                readOnly={fieldsDisabled}
-                aria-readonly={fieldsDisabled}
                 onChange={(e) => onChange({ createdBy: e.target.value })}
                 placeholder="Your name"
               />
             </label>
-            <label className="detail-field detail-field--row">
+            <div className="detail-field detail-field--row detail-field--readonly">
               <span className="detail-field-label">Last updated</span>
               <input
-                type="date"
-                value={dateVal}
-                readOnly={fieldsDisabled}
-                aria-readonly={fieldsDisabled}
-                onChange={(e) => {
-                  const d = new Date(e.target.value);
-                  if (!Number.isNaN(d.getTime())) onChange({ updatedAt: d.toISOString() });
-                }}
+                readOnly
+                tabIndex={-1}
+                aria-readonly="true"
+                value={formatProjectCardDate(project.updatedAt)}
               />
-            </label>
+            </div>
+            <div className="detail-field detail-field--row detail-field--readonly">
+              <span className="detail-field-label">Created</span>
+              <input
+                readOnly
+                tabIndex={-1}
+                aria-readonly="true"
+                value={formatProjectCardDate(project.createdAt)}
+              />
+            </div>
           </>
         ) : (
           <>
@@ -179,51 +153,40 @@ export function ProjectDetailPanel({
               Created by
               <input
                 value={project.createdBy}
-                readOnly={fieldsDisabled}
-                aria-readonly={fieldsDisabled}
                 onChange={(e) => onChange({ createdBy: e.target.value })}
                 placeholder="Your name"
               />
             </label>
-            <label className="detail-field">
+            <label className="detail-field detail-field--readonly">
               Last updated
               <input
-                type="date"
-                value={dateVal}
-                readOnly={fieldsDisabled}
-                aria-readonly={fieldsDisabled}
-                onChange={(e) => {
-                  const d = new Date(e.target.value);
-                  if (!Number.isNaN(d.getTime())) onChange({ updatedAt: d.toISOString() });
-                }}
+                readOnly
+                tabIndex={-1}
+                aria-readonly="true"
+                value={formatProjectCardDate(project.updatedAt)}
+              />
+            </label>
+            <label className="detail-field detail-field--readonly">
+              Created
+              <input
+                readOnly
+                tabIndex={-1}
+                aria-readonly="true"
+                value={formatProjectCardDate(project.createdAt)}
               />
             </label>
           </>
         )}
 
-        {(variant !== "editor" || isNew) && (
+        {variant !== "editor" && isNew && (
           <div className="detail-extra">
-            {!isNew ? (
-              <ul className="detail-stats">
-                {project.videos[0]?.fileName && (
-                  <li>{project.videos[0].fileName}</li>
-                )}
-                <li>
-                  <strong>{totalMin}</strong> min total
-                </li>
-                <li>
-                  Created {new Date(project.createdAt).toLocaleDateString()}
-                </li>
-              </ul>
-            ) : (
-              <p className="detail-hint">
-                {project.videos.length === 0
-                  ? "Load a video on the + card, enter project name and created by, then tap Create."
-                  : !canCreate
-                    ? "Enter project name and created by to enable Create."
-                    : "All set — tap Create to open the editor."}
-              </p>
-            )}
+            <p className="detail-hint">
+              {project.videos.length === 0
+                ? "Load a video on the + card, enter project name and created by, then tap Create."
+                : !canCreate
+                  ? "Enter project name and created by to enable Create."
+                  : "All set — tap Create to open the editor."}
+            </p>
           </div>
         )}
 
@@ -241,14 +204,59 @@ export function ProjectDetailPanel({
         )}
       </div>
 
+      {variant !== "editor" && !isNew && onDelete && (
+        <footer className="detail-footer detail-footer--home-delete">
+          <button
+            type="button"
+            className="detail-delete-icon detail-delete-icon--circular"
+            onClick={() => setDeleteConfirmOpen(true)}
+            aria-label="Delete project"
+            title="Delete project"
+          >
+            <IconTrash className="detail-delete-icon-svg" />
+          </button>
+          {onOpen && (
+            <div className="detail-footer-home-action-track">
+              <button
+                type="button"
+                className="video-chrome-action-btn"
+                disabled={project.videos.length === 0}
+                aria-disabled={project.videos.length === 0}
+                onClick={() => {
+                  if (project.videos.length === 0) return;
+                  onOpen();
+                }}
+              >
+                Edit
+              </button>
+            </div>
+          )}
+        </footer>
+      )}
+
       {variant === "editor" && onExport && (
         <footer className="detail-footer detail-footer--export">
+          {!isNew && onDelete && (
+            <button
+              type="button"
+              className="detail-delete-icon detail-delete-icon--circular detail-delete-icon--editor-footer"
+              onClick={() => setDeleteConfirmOpen(true)}
+              aria-label="Delete project"
+              title="Delete project"
+            >
+              <IconTrash className="detail-delete-icon-svg" />
+            </button>
+          )}
           <div className="detail-footer-export-track">
             <button
               type="button"
               className="video-chrome-action-btn"
-              disabled={exportDisabled || exporting}
-              onClick={onExport}
+              disabled={exportBlocked}
+              aria-disabled={exportBlocked}
+              onClick={() => {
+                if (exportBlocked) return;
+                onExport();
+              }}
             >
               {exporting ? `${Math.round(exportProgress * 100)}%` : "Export"}
             </button>

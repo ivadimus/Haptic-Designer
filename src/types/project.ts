@@ -54,6 +54,20 @@ export function emptyProject(partial?: Partial<Project>): Project {
   };
 }
 
+export function projectRecencyTimestamp(p: Project): number {
+  const updated = p.updatedAt ? new Date(p.updatedAt).getTime() : Number.NaN;
+  if (!Number.isNaN(updated)) return updated;
+  const created = new Date(p.createdAt).getTime();
+  return Number.isNaN(created) ? 0 : created;
+}
+
+/** Newest first — home grid shows index 0 at top right (after the new-project card). */
+export function sortProjectsByRecency(projects: Project[]): Project[] {
+  return [...projects].sort(
+    (a, b) => projectRecencyTimestamp(b) - projectRecencyTimestamp(a)
+  );
+}
+
 export function projectVideoCount(p: Project): number {
   return p.videos.length;
 }
@@ -65,11 +79,10 @@ export function projectTotalDuration(p: Project): number {
 export function formatProjectCardDate(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  const day = d.getDate().toString().padStart(2, "0");
+  const month = (d.getMonth() + 1).toString().padStart(2, "0");
+  const year = d.getFullYear();
+  return `${day}/${month}/${year}`;
 }
 
 export function formatProjectDuration(sec: number): string {

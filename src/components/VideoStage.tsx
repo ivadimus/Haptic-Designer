@@ -47,7 +47,6 @@ export function VideoStage({
   showStageTitle = true,
   overlayTopRight,
   playerControls,
-  isPlaying = false,
   stoppedAtHapticId = null,
   storedFrameAspect = null,
   onVideoDimensions,
@@ -109,7 +108,6 @@ export function VideoStage({
                   overlay
                   showLabels={false}
                   markerStyle="tick"
-                  isPlaying={isPlaying}
                   stoppedAtHapticId={stoppedAtHapticId}
                 />
               </section>

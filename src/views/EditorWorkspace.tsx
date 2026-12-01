@@ -31,7 +31,7 @@ import type { HapticEvent } from "../types/haptic";
 import {
   DEFAULT_DETECTION,
   buildEventNumberMap,
-  nextHapticSequence,
+  hasPlacedHapticMarkers,
   normalizeHapticPattern,
   reassignHapticSequences,
   sortEventsBySequence,
@@ -78,6 +78,8 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
   durationRef.current = duration;
 
   const eventNumbers = useMemo(() => buildEventNumberMap(events), [events]);
+  const hasPlacedHaptics = hasPlacedHapticMarkers(events);
+  const exportBlocked = !videoUrl || analyzing || !hasPlacedHaptics;
 
   const canSkipToPreviousHaptic = useMemo(() => {
     if (events.length === 0) return false;
@@ -435,7 +437,7 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
   };
 
   const runExport = async () => {
-    if (exporting || analyzing) return;
+    if (exporting || exportBlocked) return;
     const main = videoRef.current;
     const mainWasPaused = main?.paused ?? true;
     const mainWasMuted = main?.muted ?? false;
@@ -515,13 +517,10 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
 
   const addManualAtPlayhead = async () => {
     await resumeAudio();
-    const sequence = nextHapticSequence(events);
-    const ev = buildAutoEvent(currentTime, 0.2, sequence - 1);
+    const ev = buildAutoEvent(currentTime, 0.2, 0);
     ev.source = "manual";
-    ev.sequence = sequence;
-    ev.label = `Haptic ${sequence}`;
     ev.category = "impact";
-    setEvents((prev) => [...prev, ev].sort((a, b) => a.timeSec - b.timeSec));
+    setEvents((prev) => reassignHapticSequences([...prev, ev]));
     setSelectedId(ev.id);
   };
 
@@ -571,8 +570,8 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
         onMoveEvent={(id, timeSec) => {
           onSeek(timeSec);
           setEvents((prev) =>
-            [...prev.map((e) => (e.id === id ? { ...e, timeSec } : e))].sort(
-              (a, b) => a.timeSec - b.timeSec
+            reassignHapticSequences(
+              prev.map((e) => (e.id === id ? { ...e, timeSec } : e))
             )
           );
           setSelectedId(id);
@@ -602,14 +601,24 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
             eventCount={events.length}
             exporting={exporting}
             rightSlot={
-              <button
-                type="button"
-                className="video-chrome-action-btn"
-                disabled={!videoUrl || analyzing || exporting}
-                onClick={() => void runAnalysis()}
-              >
-                {analyzing ? `${Math.round(analyzeProgress * 100)}%` : "Auto Haptic"}
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="video-chrome-action-btn"
+                  disabled={!videoUrl}
+                  onClick={() => void addManualAtPlayhead()}
+                >
+                  Add Haptic
+                </button>
+                <button
+                  type="button"
+                  className="video-chrome-action-btn video-chrome-action-btn--white"
+                  disabled={!videoUrl || analyzing || exporting}
+                  onClick={() => void runAnalysis()}
+                >
+                  {analyzing ? `${Math.round(analyzeProgress * 100)}%` : "Auto Haptic"}
+                </button>
+              </>
             }
           />
         }
@@ -626,7 +635,7 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
             onExport={() => void runExport()}
             exporting={exporting}
             exportProgress={exportProgress}
-            exportDisabled={!videoUrl || analyzing}
+            exportDisabled={exportBlocked}
           />
         )}
         </div>

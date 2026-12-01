@@ -15,13 +15,13 @@ export function HapticDesignerMark({ size = 26, className }: Props) {
       aria-hidden
     >
       <circle cx="12" cy="12" r="1.6" fill="currentColor" />
-      <circle cx="12" cy="12" r="4.2" stroke="currentColor" strokeWidth="2.15" strokeLinecap="round" />
+      <circle cx="12" cy="12" r="4.2" stroke="currentColor" strokeWidth="1" strokeLinecap="round" />
       <circle
         cx="12"
         cy="12"
         r="7.2"
         stroke="currentColor"
-        strokeWidth="2.1"
+        strokeWidth="1"
         strokeLinecap="round"
         opacity="0.72"
       />
@@ -30,7 +30,7 @@ export function HapticDesignerMark({ size = 26, className }: Props) {
         cy="12"
         r="10.2"
         stroke="currentColor"
-        strokeWidth="2"
+        strokeWidth="1"
         strokeLinecap="round"
         opacity="0.42"
       />

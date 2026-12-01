@@ -105,13 +105,22 @@ export function resolveHapticSequence(e: HapticEvent, fallback: number): number 
   return e.sequence ?? parseHapticSequence(e.label) ?? fallback;
 }
 
+/** Placed timeline markers only (not compact-editor draft fields or empty pattern rows). */
+export function hasPlacedHapticMarkers(events: HapticEvent[]): boolean {
+  return events.length > 0;
+}
+
+function compareEventsByTimelineOrder(a: HapticEvent, b: HapticEvent): number {
+  const t = a.timeSec - b.timeSec;
+  if (t !== 0) return t;
+  const sa = a.sequence ?? parseHapticSequence(a.label) ?? 0;
+  const sb = b.sequence ?? parseHapticSequence(b.label) ?? 0;
+  return sa - sb;
+}
+
+/** List / panel order: earliest marker first (becomes Haptic 1). */
 export function sortEventsBySequence(events: HapticEvent[]): HapticEvent[] {
-  return [...events].sort((a, b) => {
-    const sa = a.sequence ?? parseHapticSequence(a.label) ?? Number.MAX_SAFE_INTEGER;
-    const sb = b.sequence ?? parseHapticSequence(b.label) ?? Number.MAX_SAFE_INTEGER;
-    if (sa !== sb) return sa - sb;
-    return a.timeSec - b.timeSec;
-  });
+  return [...events].sort(compareEventsByTimelineOrder);
 }
 
 export function buildEventNumberMap(events: HapticEvent[]): Map<string, number> {
@@ -123,15 +132,9 @@ export function buildEventNumberMap(events: HapticEvent[]): Map<string, number> 
   return map;
 }
 
-/** After delete (or bulk edit), keep sequence + label consecutive 1…n by timeline order. */
+/** After insert, delete, or move: keep sequence + label consecutive 1…n by timeline order. */
 export function reassignHapticSequences(events: HapticEvent[]): HapticEvent[] {
-  const sorted = [...events].sort((a, b) => {
-    const t = a.timeSec - b.timeSec;
-    if (t !== 0) return t;
-    const sa = a.sequence ?? parseHapticSequence(a.label) ?? 0;
-    const sb = b.sequence ?? parseHapticSequence(b.label) ?? 0;
-    return sa - sb;
-  });
+  const sorted = sortEventsBySequence(events);
   return sorted.map((e, i) => ({
     ...e,
     sequence: i + 1,

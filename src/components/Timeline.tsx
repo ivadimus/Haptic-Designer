@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef } from "react";
 import type { HapticEvent } from "../types/haptic";
 import { resolveHapticSequence } from "../types/haptic";
 
@@ -14,7 +14,6 @@ type Props = {
   overlay?: boolean;
   showLabels?: boolean;
   markerStyle?: "dot" | "tick";
-  isPlaying?: boolean;
   stoppedAtHapticId?: string | null;
 };
 
@@ -30,62 +29,11 @@ export function Timeline({
   overlay,
   showLabels = true,
   markerStyle = "dot",
-  isPlaying = false,
   stoppedAtHapticId = null,
 }: Props) {
   const pct = duration ? (currentTime / duration) * 100 : 0;
   const barRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ id: string; moved: boolean } | null>(null);
-  const prevTimeRef = useRef(currentTime);
-  const bounceTimersRef = useRef<Map<string, number>>(new Map());
-  const [bounceIds, setBounceIds] = useState<Set<string>>(() => new Set());
-
-  useEffect(() => {
-    return () => {
-      for (const id of bounceTimersRef.current.values()) {
-        window.clearTimeout(id);
-      }
-      bounceTimersRef.current.clear();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (markerStyle !== "tick") {
-      prevTimeRef.current = currentTime;
-      return;
-    }
-    const prev = prevTimeRef.current;
-    const curr = currentTime;
-
-    if (!isPlaying) {
-      prevTimeRef.current = curr;
-      return;
-    }
-
-    if (curr + 0.08 < prev) {
-      prevTimeRef.current = curr;
-      return;
-    }
-
-    for (const ev of events) {
-      const t = ev.timeSec;
-      if (prev < t && curr >= t) {
-        setBounceIds((s) => new Set(s).add(ev.id));
-        const existing = bounceTimersRef.current.get(ev.id);
-        if (existing !== undefined) window.clearTimeout(existing);
-        const tid = window.setTimeout(() => {
-          setBounceIds((s) => {
-            const next = new Set(s);
-            next.delete(ev.id);
-            return next;
-          });
-          bounceTimersRef.current.delete(ev.id);
-        }, 520);
-        bounceTimersRef.current.set(ev.id, tid);
-      }
-    }
-    prevTimeRef.current = curr;
-  }, [currentTime, events, isPlaying, markerStyle]);
 
   const timeFromClientX = useCallback(
     (clientX: number) => {
@@ -156,6 +104,7 @@ export function Timeline({
           const stoppedAt = ev.id === stoppedAtHapticId;
           const num =
             eventNumbers?.get(ev.id) ?? resolveHapticSequence(ev, index + 1);
+          const active = selected || stoppedAt;
           return (
             <button
               key={ev.id}
@@ -171,13 +120,15 @@ export function Timeline({
             >
               {markerStyle === "tick" ? (
                 <>
+                  {active ? (
+                    <span
+                      className={`timeline-marker-num${stoppedAt ? " timeline-marker-num--stopped" : ""}`}
+                    >
+                      {num}
+                    </span>
+                  ) : null}
                   <span
-                    className={`timeline-marker-num${bounceIds.has(ev.id) ? " timeline-marker-num--bounce" : ""}${stoppedAt ? " timeline-marker-num--stopped" : ""}`}
-                  >
-                    {num}
-                  </span>
-                  <span
-                    className={`timeline-marker-tick cat-${ev.category}${stoppedAt ? " timeline-marker-tick--stopped" : ""}`}
+                    className={`timeline-marker-dot cat-${ev.category}${active ? " timeline-marker-dot--active" : ""}`}
                     aria-hidden
                   />
                 </>

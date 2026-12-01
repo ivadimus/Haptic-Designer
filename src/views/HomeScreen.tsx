@@ -1,5 +1,6 @@
-import { useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import { AppHeader } from "../components/AppHeader";
+import { GitHubSyncSection } from "../components/GitHubSyncSection";
 import type { Project } from "../types/project";
 import {
   displayProjectName,
@@ -7,6 +8,7 @@ import {
   formatProjectDuration,
   projectCoverThumbnail,
   projectTotalDuration,
+  sortProjectsByRecency,
 } from "../types/project";
 
 type Props = {
@@ -17,6 +19,7 @@ type Props = {
   onOpenProject: (id: string) => void;
   onSelectNewProject: () => void;
   onNewProjectFile: (file: File) => void;
+  onGitHubSynced?: () => void;
 };
 
 export function HomeScreen({
@@ -27,9 +30,12 @@ export function HomeScreen({
   onOpenProject,
   onSelectNewProject,
   onNewProjectFile,
+  onGitHubSynced,
 }: Props) {
+  const [githubOpen, setGithubOpen] = useState(false);
   const newSelected = selectedId === null;
   const inputRef = useRef<HTMLInputElement>(null);
+  const sortedProjects = useMemo(() => sortProjectsByRecency(projects), [projects]);
 
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
@@ -39,7 +45,30 @@ export function HomeScreen({
 
   return (
     <div className="home-screen">
-      <AppHeader pill="Projects" />
+      <AppHeader
+        pill="Projects"
+        rightSlot={
+          <button
+            type="button"
+            className={`btn meet-btn-ghost meet-btn-compact home-github-toggle${githubOpen ? " is-active" : ""}`}
+            aria-expanded={githubOpen}
+            aria-controls="home-github-panel"
+            onClick={() => setGithubOpen((v) => !v)}
+          >
+            {githubOpen ? "Hide GitHub" : "Save to GitHub"}
+          </button>
+        }
+      />
+
+      {githubOpen && (
+        <div id="home-github-panel" className="home-github-panel app-scroll">
+          <GitHubSyncSection
+            allProjects={sortedProjects}
+            showProjectActions={false}
+            onSynced={onGitHubSynced}
+          />
+        </div>
+      )}
 
       <div className="project-grid-scroll app-scroll">
         <div className="project-grid">
@@ -83,7 +112,7 @@ export function HomeScreen({
             </span>
           </button>
 
-          {projects.map((p) => {
+          {sortedProjects.map((p) => {
             const selected = p.id === selectedId;
             const thumb = projectCoverThumbnail(p);
             return (

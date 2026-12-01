@@ -9,7 +9,12 @@ import {
   saveVideoBlob,
 } from "./lib/projectDb";
 import { captureVideoThumbnail } from "./lib/videoThumbnail";
-import { emptyProject, projectCoverThumbnail, type Project } from "./types/project";
+import {
+  emptyProject,
+  projectCoverThumbnail,
+  sortProjectsByRecency,
+  type Project,
+} from "./types/project";
 import { HomeScreen } from "./views/HomeScreen";
 import { EditorWorkspace } from "./views/EditorWorkspace";
 import { LibraryPage } from "./views/LibraryPage";
@@ -18,7 +23,9 @@ type Screen = "home" | "library" | "editor";
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>("home");
-  const [projects, setProjects] = useState<Project[]>(() => ensureDemoProjects());
+  const [projects, setProjects] = useState<Project[]>(() =>
+    sortProjectsByRecency(ensureDemoProjects())
+  );
   const [nav, setNav] = useState<NavSection>("home");
 
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
@@ -47,11 +54,16 @@ export default function App() {
   const [editorVideoId, setEditorVideoId] = useState<string | null>(null);
 
   const refreshProjects = useCallback(() => {
-    setProjects(loadProjects());
+    const list = sortProjectsByRecency(loadProjects());
+    setProjects(list);
+    setPanelProject((prev) => {
+      const updated = list.find((p) => p.id === prev.id);
+      return updated ?? prev;
+    });
   }, []);
 
   useEffect(() => {
-    setProjects(ensureDemoProjects());
+    setProjects(sortProjectsByRecency(ensureDemoProjects()));
   }, []);
 
   const goHome = () => {
@@ -130,8 +142,10 @@ export default function App() {
   const handleSavePanel = () => {
     if (!panelProject) return;
     const next = { ...panelProject, updatedAt: new Date().toISOString() };
-    const list = loadProjects().filter((p) => p.id !== next.id);
-    list.unshift(next);
+    const list = sortProjectsByRecency([
+      ...loadProjects().filter((p) => p.id !== next.id),
+      next,
+    ]);
     persistProjects(list);
     setProjects(list);
     setPanelProject(next);
@@ -145,7 +159,9 @@ export default function App() {
   const handleDeleteProject = async () => {
     if (!panelProject || panelIsNew) return;
     await deleteProjectVideos(panelProject.id);
-    const list = loadProjects().filter((p) => p.id !== panelProject.id);
+    const list = sortProjectsByRecency(
+      loadProjects().filter((p) => p.id !== panelProject.id)
+    );
     persistProjects(list);
     setProjects(list);
     selectNewProjectDraft();
@@ -175,6 +191,7 @@ export default function App() {
               onOpenProject={(id) => openEditor(id)}
               onSelectNewProject={selectNewProjectDraft}
               onNewProjectFile={(f) => void handleNewProjectFile(f)}
+              onGitHubSynced={refreshProjects}
             />
           )}
 
@@ -195,6 +212,7 @@ export default function App() {
               onChange={handleProjectPanelChange}
               onSave={handleSavePanel}
               onDelete={() => void handleDeleteProject()}
+              onOpen={!panelIsNew ? () => openEditor(panelProject.id) : undefined}
             />
           )}
 

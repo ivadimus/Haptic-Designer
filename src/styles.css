@@ -126,7 +126,7 @@ body {
 }
 
 .drop-zone {
-  border: 2px dashed var(--border);
+  border: 1px dashed var(--border);
   border-radius: 12px;
   padding: 3rem 2rem;
   text-align: center;
@@ -256,7 +256,7 @@ body {
 
 .timeline-marker-wrap.selected .timeline-marker {
   transform: scale(1.12);
-  box-shadow: 0 0 0 3px rgba(110, 231, 183, 0.45);
+  box-shadow: none;
 }
 
 .timeline-marker {
@@ -265,7 +265,7 @@ body {
   width: 1.45rem;
   height: 1.45rem;
   border-radius: 50%;
-  border: 2px solid #fff;
+  border: 1px solid #fff;
   flex-shrink: 0;
   font-size: 0.62rem;
   font-weight: 700;
@@ -533,7 +533,7 @@ body {
   border-radius: 50%;
   margin-top: 0.35rem;
   flex-shrink: 0;
-  border: 2px solid rgba(255, 255, 255, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.35);
 }
 
 .library-card.impact-light .library-dot {
