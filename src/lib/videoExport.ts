@@ -78,32 +78,20 @@ function drawOverlayLabel(
 
 function buildRecordingStream(
   canvas: HTMLCanvasElement,
-  video: HTMLVideoElement,
-  mixedAudioStream?: MediaStream
+  hapticAudioStream?: MediaStream
 ): { stream: MediaStream; requestCanvasFrame: () => void } {
   const canvasStream = canvas.captureStream(0);
   const canvasTrack = canvasStream.getVideoTracks()[0] as CanvasCaptureTrack;
   const requestCanvasFrame = () => canvasTrack.requestFrame?.();
 
-  const mixedTracks = mixedAudioStream?.getAudioTracks() ?? [];
-  if (mixedTracks.length > 0) {
+  const hapticTracks = hapticAudioStream?.getAudioTracks() ?? [];
+  if (hapticTracks.length > 0) {
     return {
-      stream: new MediaStream([...canvasStream.getVideoTracks(), ...mixedTracks]),
+      stream: new MediaStream([...canvasStream.getVideoTracks(), ...hapticTracks]),
       requestCanvasFrame,
     };
   }
 
-  const v = video as VideoWithCapture;
-  const captured = v.captureStream?.() ?? v.mozCaptureStream?.();
-  if (captured) {
-    const audioTracks = captured.getAudioTracks();
-    if (audioTracks.length > 0) {
-      return {
-        stream: new MediaStream([...canvasStream.getVideoTracks(), ...audioTracks]),
-        requestCanvasFrame,
-      };
-    }
-  }
   return { stream: canvasStream, requestCanvasFrame };
 }
 
@@ -113,25 +101,17 @@ type ExportAudioMix = {
   dispose: () => void;
 };
 
-/** Routes video + scheduled haptic preview clicks into one MediaStream (no speakers). */
-function createExportAudioMix(
-  video: HTMLVideoElement,
-  events: HapticEvent[]
-): ExportAudioMix {
+/** Schedules haptic preview clicks into a MediaStream (no original soundtrack). */
+function createExportAudioMix(events: HapticEvent[]): ExportAudioMix {
   const ctx = new AudioContext();
   const dest = ctx.createMediaStreamDestination();
-
-  const videoSource = ctx.createMediaElementSource(video);
-  const videoGain = ctx.createGain();
-  videoGain.gain.value = 1;
-  videoSource.connect(videoGain);
-  videoGain.connect(dest);
 
   let scheduled = false;
   const scheduleHapticSounds = () => {
     if (scheduled) return;
     scheduled = true;
     void ctx.resume().then(() => {
+      if (events.length === 0) return;
       const anchor = ctx.currentTime + 0.06;
       for (const ev of events) {
         playHapticPreview(ev, anchor + ev.timeSec, dest, ctx);
@@ -203,7 +183,7 @@ export async function exportVideoWithHapticOverlays(
   video.src = url;
   video.playsInline = true;
   video.crossOrigin = "anonymous";
-  // Silence speakers only — muted would omit audio from captureStream().
+  video.muted = true;
   video.volume = 0;
 
   await new Promise<void>((resolve, reject) => {
@@ -229,12 +209,8 @@ export async function exportVideoWithHapticOverlays(
   }
 
   const mimeType = pickRecorderMime();
-  const audioMix = createExportAudioMix(video, normalized);
-  const { stream, requestCanvasFrame } = buildRecordingStream(
-    canvas,
-    video,
-    audioMix.mixedStream
-  );
+  const audioMix = createExportAudioMix(normalized);
+  const { stream, requestCanvasFrame } = buildRecordingStream(canvas, audioMix.mixedStream);
   const recorder = new MediaRecorder(stream, {
     mimeType,
     videoBitsPerSecond: 8_000_000,
