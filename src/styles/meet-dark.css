@@ -1,5 +1,6 @@
 /* Meeting-app inspired dark UI — teal accent */
 :root {
+  --meet-font: "Mikado", system-ui, sans-serif;
   --meet-bg: #141416;
   --meet-panel: #1e1f23;
   --meet-panel-2: #25262c;
@@ -24,6 +25,9 @@ body {
   overflow: hidden;
   background: #0c0c0e;
   color: var(--meet-text);
+  font-family: var(--meet-font);
+  font-weight: 500;
+  -webkit-font-smoothing: antialiased;
 }
 
 #root {
@@ -68,13 +72,12 @@ body {
 }
 
 .app-frame-body.with-detail {
-  grid-template-columns: 1fr 330px;
+  grid-template-columns: 1fr var(--project-detail-w, 330px);
   align-items: stretch;
 }
 
 .app-frame-body > .home-screen,
-.app-frame-body > .library-page,
-.app-frame-body > .editor-workspace {
+.app-frame-body > .library-page {
   min-height: 0;
   overflow: hidden;
   display: flex;
@@ -82,9 +85,20 @@ body {
   padding: 1rem 1.25rem 1.25rem;
 }
 
+.app-frame-body > .editor-workspace {
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding: 1rem 0 0;
+}
+
 .editor-workspace {
   flex: 1;
   min-height: 0;
+  /* Slightly lighter than --meet-panel; editor shell stays #18191d */
+  --meet-haptics-surface: #2a2b32;
 }
 
 .frame-header {
@@ -157,6 +171,25 @@ body {
   .home-screen > .frame-header .frame-header-right {
     padding-right: 0.35rem;
   }
+}
+
+.frame-header-project-title {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 600;
+  color: var(--meet-accent);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: min(56vw, 32rem);
+}
+
+.editor-workspace > .frame-header {
+  margin-bottom: 0.55rem;
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
+  box-sizing: border-box;
 }
 
 .frame-header-back {
@@ -845,10 +878,15 @@ body {
   cursor: pointer;
 }
 
+/* Video: ~min(58vh, 540px)×16/9 (often ~960px). Haptic row needs full editor width. */
 .editor-media-column {
-  width: min(100%, calc(min(58vh, 540px) * 16 / 9));
+  /** Между видео и панелью */
+  --editor-section-gap: 1.25rem;
+  /** От верха секции haptic до первой строки; тот же зазор между hero и секцией */
+  --editor-haptics-inset-top: 0.7rem;
+  width: 100%;
   max-width: 100%;
-  margin: 0 auto;
+  margin: 0;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -858,7 +896,256 @@ body {
 }
 
 .editor-media-hero {
+  --editor-video-max-h: min(58vh, 540px);
+  --editor-project-detail-w: 290px;
+  --editor-chrome-toolbar-min-h: 2.25rem;
+  --editor-chrome-bottom-pad: 0.42rem;
   flex-shrink: 0;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: var(--editor-section-gap, 1.25rem);
+  width: 100%;
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
+  box-sizing: border-box;
+}
+
+.editor-media-hero > .project-detail.project-detail--editor {
+  flex: 0 0 var(--editor-project-detail-w, 290px);
+  width: var(--editor-project-detail-w, 290px);
+  min-width: 0;
+  max-width: min(var(--editor-project-detail-w, 290px), 100%);
+  margin: 0;
+  align-self: flex-start;
+  min-height: 0;
+  height: var(--editor-panel-max-h, var(--editor-video-max-h));
+  max-height: var(--editor-panel-max-h, var(--editor-video-max-h));
+  border: 1px solid var(--meet-border);
+  border-radius: var(--meet-radius-card);
+  overflow: hidden;
+  box-sizing: border-box;
+  border-left: 1px solid var(--meet-border);
+  padding: 0.55rem 0.8rem var(--editor-chrome-bottom-pad, 0.42rem);
+}
+
+.editor-media-hero > .project-detail.project-detail--editor .detail-title {
+  font-size: 0.82rem;
+  line-height: 1.25;
+}
+
+.editor-media-hero > .project-detail.project-detail--editor .detail-header {
+  min-height: 1.65rem;
+  padding-bottom: 0.4rem;
+  margin-bottom: 0.45rem;
+}
+
+.editor-media-hero > .project-detail.project-detail--editor .detail-field {
+  font-size: 0.68rem;
+  margin-bottom: 0.42rem;
+  gap: 0.22rem;
+}
+
+.editor-media-hero > .project-detail.project-detail--editor .detail-field input,
+.editor-media-hero > .project-detail.project-detail--editor .detail-field textarea {
+  padding: 0.3rem 0.48rem;
+  border-radius: 8px;
+  font-size: 0.74rem;
+  line-height: 1.25;
+}
+
+.editor-media-hero > .project-detail.project-detail--editor .detail-field textarea {
+  min-height: 2.35rem;
+  max-height: 2.85rem;
+  resize: none;
+  overflow: hidden;
+}
+
+.editor-media-hero > .project-detail.project-detail--editor .detail-field--row {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.38rem;
+}
+
+.editor-media-hero > .project-detail.project-detail--editor .detail-field--row .detail-field-label {
+  flex: 0 0 auto;
+  min-width: 4.6rem;
+  font-size: inherit;
+  color: var(--meet-muted);
+  white-space: nowrap;
+}
+
+.editor-media-hero > .project-detail.project-detail--editor .detail-field--row input {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+}
+
+.editor-media-hero > .project-detail.project-detail--editor .detail-extra {
+  min-height: 0;
+}
+
+.editor-media-hero > .project-detail.project-detail--editor .detail-stats {
+  font-size: 0.72rem;
+  padding: 0.45rem 0.55rem;
+}
+
+.editor-media-hero > .project-detail.project-detail--editor .detail-edit-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+
+.editor-media-hero > .project-detail.project-detail--editor .detail-delete-icon {
+  width: 26px;
+  height: 26px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: #b91d6a;
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(185, 29, 106, 0.38);
+  transition:
+    background 0.15s ease,
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.editor-media-hero > .project-detail.project-detail--editor .detail-delete-icon-svg {
+  width: 0.82rem;
+  height: 0.82rem;
+  transform: translateY(-2px);
+}
+
+.editor-media-hero > .project-detail.project-detail--editor .detail-delete-icon:hover {
+  color: #fff;
+  background: #d6288a;
+  box-shadow: 0 6px 18px rgba(214, 40, 138, 0.45);
+  transform: scale(1.03);
+}
+
+.editor-media-hero > .project-detail.project-detail--editor .detail-delete-icon:active {
+  transform: scale(0.98);
+}
+
+.editor-media-hero > .project-detail.project-detail--editor .detail-delete-icon:focus-visible {
+  outline: 2px solid #f472b6;
+  outline-offset: 2px;
+}
+
+.editor-media-hero > .project-detail.project-detail--editor .detail-body,
+.editor-media-hero > .project-detail.project-detail--editor .detail-body--editor {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.editor-media-hero > .project-detail.project-detail--editor .detail-actions {
+  margin-top: 0.35rem;
+}
+
+.editor-media-hero > .project-detail.project-detail--editor .detail-actions .meet-btn-accent {
+  font-size: 0.74rem;
+  padding: 0.32rem 0.65rem;
+}
+
+.editor-media-hero > .project-detail.project-detail--editor .detail-footer--export {
+  flex-shrink: 0;
+  margin-top: auto;
+  padding-top: 0;
+  width: 100%;
+  min-height: var(--editor-chrome-toolbar-min-h, 2.25rem);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  box-sizing: border-box;
+}
+
+@media (max-width: 960px) {
+  .editor-media-hero {
+    flex-direction: column;
+    flex-wrap: wrap;
+    align-items: stretch;
+  }
+
+  .editor-media-hero > .project-detail.project-detail--editor {
+    width: 100%;
+    flex: 1 1 auto;
+    align-self: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: none;
+  }
+
+  .editor-video-column {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .editor-workspace .video-stage {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .editor-workspace .video-frame--embedded {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .editor-workspace .video-frame--embedded .video {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
+.editor-video-column {
+  flex: 1 1 auto;
+  width: fit-content;
+  max-width: min(100%, calc(var(--editor-video-max-h) * 16 / 9));
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  box-sizing: border-box;
+}
+
+.editor-video-column .video-stage {
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.editor-workspace .video-stage.glass-panel {
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.video-frame-overlay-top {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  pointer-events: none;
+}
+
+.video-frame-overlay-top > * {
+  pointer-events: auto;
+}
+
+.editor-workspace .stage-auto-haptic-btn {
+  font-size: 0.68rem;
+  padding: 0.3rem 0.48rem;
+  font-weight: 600;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
 }
 
 .editor-haptics-region {
@@ -867,30 +1154,346 @@ body {
   display: flex;
   flex-direction: column;
   width: 100%;
-  margin-top: 0;
+  max-width: none;
+  align-self: stretch;
+  margin: var(--editor-haptics-inset-top, 0.7rem) 0 0;
+  padding: var(--editor-haptics-inset-top, 0.7rem) 0 1rem;
   overflow-x: hidden;
-}
-
-.editor-haptic-divider {
-  flex-shrink: 0;
-  width: 100%;
-  margin: 1.2rem 0 1.05rem;
-  padding: 0;
-  height: 0;
+  box-sizing: border-box;
+  border-radius: 0;
+  background: var(--meet-haptics-surface);
   border: none;
-  border-top: 1px solid rgba(20, 216, 200, 0.55);
-  background: transparent;
-  box-shadow: none;
-  pointer-events: none;
 }
 
 .editor-workspace .video-stage {
-  width: 100%;
-  border-radius: var(--meet-radius-xl);
-  border: 1px solid rgba(20, 216, 200, 0.55);
-  background: var(--meet-panel);
+  border-radius: 0;
+  border: none;
+  background: transparent;
   min-height: 0;
+  min-width: 0;
   box-sizing: border-box;
+}
+
+.editor-workspace .video-stage .stage-body {
+  flex: 0 1 auto;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.editor-workspace .video-frame--embedded {
+  position: relative;
+  flex: 0 1 auto;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.editor-workspace .video-frame--embedded .video {
+  width: auto;
+  height: auto;
+  display: block;
+  max-width: min(100%, calc(var(--editor-video-max-h) * 16 / 9));
+  max-height: var(--editor-video-max-h);
+  vertical-align: top;
+}
+
+.editor-workspace .video-chrome-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 1.1rem 0.5rem var(--editor-chrome-bottom-pad, 0.42rem);
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.88) 0%,
+    rgba(0, 0, 0, 0.55) 48%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+.editor-workspace .video-chrome-bottom > * {
+  pointer-events: auto;
+}
+
+.editor-workspace .video-chrome-scrub {
+  --timeline-rail-h: 7px;
+  padding: 0 0.2rem;
+}
+
+.editor-workspace .video-chrome-scrub .timeline-wrap.overlay {
+  padding: 0.1rem 0 0.25rem;
+}
+
+.editor-workspace .video-chrome-scrub .timeline-wrap.overlay .timeline-bar {
+  height: 1.2rem;
+  padding-top: 1.05rem;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  overflow: visible;
+  box-sizing: border-box;
+}
+
+.editor-workspace .video-chrome-scrub .timeline-wrap.overlay .timeline-bar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--timeline-rail-h);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+  pointer-events: none;
+}
+
+.editor-workspace .video-chrome-scrub .timeline-wrap.overlay .timeline-progress {
+  left: 0;
+  top: auto;
+  bottom: 0;
+  height: var(--timeline-rail-h);
+  background: var(--meet-accent, #14d8c8);
+  border-radius: 999px;
+}
+
+.editor-workspace .video-chrome-scrub .timeline-marker-wrap--tick {
+  top: auto;
+  bottom: 0;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  justify-content: flex-end;
+  z-index: 3;
+  font-family: var(--meet-font);
+}
+
+.editor-workspace .video-chrome-scrub .timeline-marker-num,
+.editor-workspace .video-scrub .timeline-marker-num,
+.editor-workspace .timeline-marker-num {
+  font-size: 1.16rem;
+  font-weight: 700;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.95);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+  font-family: "Mikado", var(--meet-font), system-ui, sans-serif;
+  font-variant-numeric: proportional-nums;
+  font-feature-settings: "tnum" off, "lnum" on;
+  letter-spacing: -0.02em;
+  pointer-events: none;
+  user-select: none;
+  display: inline-block;
+  transform-origin: center bottom;
+}
+
+@keyframes timeline-marker-num-bounce {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  35% {
+    transform: translateY(-5px) scale(1.12);
+  }
+  60% {
+    transform: translateY(1px) scale(0.98);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+.editor-workspace .video-chrome-scrub .timeline-marker-num--bounce {
+  animation: timeline-marker-num-bounce 0.5s cubic-bezier(0.34, 1.4, 0.64, 1);
+  color: var(--meet-accent, #14d8c8);
+}
+
+.editor-workspace .video-chrome-scrub .timeline-marker-wrap--tick.selected .timeline-marker-num {
+  color: var(--meet-accent, #14d8c8);
+}
+
+.editor-workspace .video-chrome-scrub .timeline-marker-num--stopped {
+  color: var(--meet-accent, #14d8c8);
+}
+
+.editor-workspace .video-chrome-scrub .timeline-marker-wrap--tick.timeline-marker-wrap--stopped {
+  z-index: 5;
+}
+
+.editor-workspace .video-chrome-scrub .timeline-marker-tick {
+  display: block;
+  width: 2px;
+  height: calc(var(--timeline-rail-h) + 5px);
+  border-radius: 1px;
+  flex-shrink: 0;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+.editor-workspace .video-chrome-scrub .timeline-marker-tick.cat-impact {
+  background: var(--impact, #14d8c8);
+}
+
+.editor-workspace .video-chrome-scrub .timeline-marker-tick.cat-notification {
+  background: var(--notif, #fbbf24);
+}
+
+.editor-workspace .video-chrome-scrub .timeline-marker-tick.cat-selection {
+  background: var(--select, #a78bfa);
+}
+
+.editor-workspace .video-chrome-scrub .timeline-marker-wrap--tick.selected .timeline-marker-tick {
+  width: 3px;
+  height: calc(var(--timeline-rail-h) + 7px);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55), 0 0 10px rgba(20, 216, 200, 0.55);
+}
+
+.editor-workspace .video-chrome-controls {
+  display: flex;
+  align-items: center;
+  justify-content: stretch;
+  width: 100%;
+  min-height: var(--editor-chrome-toolbar-min-h, 2.25rem);
+}
+
+.editor-workspace .playback-dock--player,
+.editor-workspace .video-chrome-toolbar {
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+
+.editor-workspace .video-chrome-toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.editor-workspace .video-chrome-toolbar-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.editor-workspace .video-chrome-time {
+  font-size: 0.7rem;
+  line-height: 1.2;
+  color: rgba(255, 255, 255, 0.94);
+  font-family: "Mikado", var(--meet-font), system-ui, sans-serif;
+  font-weight: 500;
+  font-variant-numeric: proportional-nums;
+  font-feature-settings: "tnum" off, "lnum" on;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.editor-workspace .video-chrome-project {
+  font-size: 0.72rem;
+  line-height: 1.2;
+  color: rgba(255, 255, 255, 0.82);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  max-width: min(14rem, 36vw);
+  padding-left: 0.15rem;
+  border-left: 1px solid rgba(255, 255, 255, 0.22);
+  margin-left: 0.1rem;
+  padding-inline-start: 0.45rem;
+}
+
+.editor-workspace .video-chrome-action-btn {
+  font: inherit;
+  font-size: 0.64rem;
+  font-weight: 600;
+  line-height: 1.1;
+  padding: 0.34rem 0.72rem;
+  border-radius: 999px;
+  border: none;
+  background: var(--meet-accent);
+  color: #062f2c;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+.editor-workspace .video-chrome-action-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.editor-workspace .video-chrome-action-btn:not(:disabled):hover {
+  filter: brightness(1.06);
+}
+
+.editor-workspace .playback-dock--player .dock-btn-play {
+  width: 2.35rem;
+  height: 2.35rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+  color: #062f2c;
+  background: var(--meet-accent);
+  border: none;
+  box-shadow: none;
+}
+
+.editor-workspace .playback-dock--player .dock-btn-play:hover:not(:disabled) {
+  filter: brightness(1.06);
+  background: var(--meet-accent);
+}
+
+.editor-workspace .playback-dock--player .dock-btn-haptic-skip {
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  color: #fff;
+  background: transparent;
+  border: none;
+}
+
+.editor-workspace .playback-dock--player .dock-btn-haptic-skip:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.editor-workspace .playback-dock--player .dock-btn:disabled {
+  cursor: not-allowed;
+}
+
+.editor-workspace .playback-dock--player .dock-btn-play:disabled {
+  opacity: 0.45;
+  filter: brightness(0.55);
+}
+
+.editor-workspace .playback-dock--player .dock-btn-haptic-skip:disabled {
+  opacity: 1;
+  color: rgba(255, 255, 255, 0.22);
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.editor-workspace .video-chrome-scrub .timeline-marker-wrap--tick.selected .timeline-marker-tick--stopped,
+.editor-workspace .video-chrome-scrub .timeline-marker-tick--stopped {
+  background: var(--meet-accent, #14d8c8) !important;
+  width: 2px;
+  height: calc(var(--timeline-rail-h) + 5px);
+  border-radius: 1px;
+  box-shadow: none;
 }
 
 .editor-workspace .stage-header--title-only {
@@ -902,14 +1505,120 @@ body {
 }
 
 .editor-workspace .playback-dock {
-  width: 100%;
-  margin-top: 1.05rem;
   box-sizing: border-box;
   gap: 0.6rem;
 }
 
-.editor-workspace .playback-dock.glass-pill,
-.editor-workspace .editor-haptic-stack .compact-haptic.glass-pill {
+.editor-workspace .playback-dock--rail {
+  margin-top: 0;
+  width: 100%;
+  max-width: 9.5rem;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0.7rem;
+  padding: 0.75rem 0.65rem;
+  align-self: stretch;
+  border-radius: var(--meet-radius-xl);
+  border: 1px solid rgba(20, 216, 200, 0.55);
+  background: var(--meet-panel);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.editor-workspace .playback-dock--rail .dock-playback {
+  justify-content: center;
+}
+
+.editor-workspace .playback-dock--rail .dock-meta {
+  flex: 0;
+  text-align: center;
+  align-items: center;
+}
+
+.editor-workspace .playback-dock--rail .dock-text-btn {
+  width: 100%;
+  text-align: center;
+  justify-content: center;
+  padding: 0.5rem 0.45rem;
+  font-size: 0.78rem;
+}
+
+.editor-workspace .playback-dock--rail .dock-time {
+  font-size: 0.72rem;
+  font-family: var(--meet-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.editor-workspace .playback-dock--rail .dock-badge {
+  font-size: 0.68rem;
+}
+
+.editor-workspace .playback-dock--bar {
+  margin-top: 0;
+  width: 100%;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: var(--meet-radius-xl);
+  border: 1px solid rgba(20, 216, 200, 0.55);
+  background: var(--meet-panel);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.editor-workspace .playback-dock--bar .dock-playback {
+  flex-shrink: 0;
+  gap: 0.2rem;
+}
+
+.editor-workspace .playback-dock--bar .dock-btn {
+  width: 2.1rem;
+  height: 2.1rem;
+}
+
+.editor-workspace .playback-dock--bar .dock-btn-play {
+  width: 2.35rem;
+  height: 2.35rem;
+}
+
+.editor-workspace .playback-dock--bar .dock-meta {
+  flex: 1;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.editor-workspace .playback-dock--bar .dock-time,
+.editor-workspace .playback-dock--bar .dock-badge {
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.editor-workspace .playback-dock--bar .dock-time {
+  font-family: var(--meet-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.editor-workspace .timeline-labels {
+  font-family: var(--meet-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.editor-workspace .playback-dock--bar .dock-badge::before {
+  content: "·";
+  margin-right: 0.55rem;
+  color: var(--meet-muted);
+}
+
+.editor-workspace .playback-dock.glass-pill {
   background: transparent;
   border: 1px solid var(--meet-border);
   box-shadow: none;
@@ -917,15 +1626,46 @@ body {
   -webkit-backdrop-filter: none;
 }
 
+.editor-workspace .editor-haptic-stack .compact-haptic.glass-pill:not(.compact-haptic--stopped) {
+  background: transparent;
+  border: 1px solid var(--haptic-row-border, rgba(255, 255, 255, 0.35));
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 .editor-haptic-stack {
+  --haptic-control-font: 0.64rem;
+  --haptic-control-py: 0.34rem;
+  --haptic-control-px: 0.62rem;
+  --haptic-control-line: 1.1;
+  --haptic-control-h: calc(var(--haptic-control-py) * 2 + var(--haptic-control-font) * var(--haptic-control-line));
+  /** Общая высота: Repeat/Delay, триггер Impact */
+  --haptic-field-h: var(--haptic-control-h);
+  /** Между цифрой Repeat и подписью Delay в compact-phase-pair — эталон для всей строки */
+  --haptic-uniform-gap: 0.85rem;
+  /** Номер haptic ↔ Impact — плотнее, чем между блоками строки */
+  --haptic-identity-gap: 0.22rem;
+  --haptic-number-inset: 0.25rem;
+  --haptic-dropdown-py: var(--haptic-control-py);
+  --haptic-dropdown-px: 0.42rem;
+  --haptic-impact-dropdown-w: 6.35rem;
+  --haptic-phase-pair-w: 8.9rem;
+  --haptic-deep-pink: #b91d6a;
+  --haptic-deep-pink-hover: #d6288a;
+  --haptic-deep-pink-shadow: rgba(185, 29, 106, 0.38);
+  --haptic-deep-pink-shadow-hover: rgba(214, 40, 138, 0.45);
+  --haptic-pill-radius: 999px;
+  --haptic-row-border: rgba(255, 255, 255, 0.35);
   display: flex;
   flex-direction: column;
-  gap: 1.05rem;
+  gap: 0.42rem;
   width: 100%;
   flex: 1;
   min-height: 0;
   margin-top: 0;
-  padding-right: 0;
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
   box-sizing: border-box;
   overflow-x: hidden;
   overflow-y: auto;
@@ -941,10 +1681,6 @@ body {
 }
 
 .compact-haptic-outer {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: stretch;
-  gap: 1.05rem;
   width: 100%;
   max-width: 100%;
 }
@@ -957,17 +1693,19 @@ body {
   place-items: center;
   box-sizing: border-box;
   align-self: center;
-  width: 2.15rem;
-  height: 2.15rem;
-  min-width: 2.15rem;
+  flex-shrink: 0;
+  width: var(--haptic-control-h);
+  height: var(--haptic-control-h);
+  min-width: var(--haptic-control-h);
   margin: 0;
+  margin-left: 0;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 50%;
-  background: #dc2626;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--haptic-pill-radius);
+  background: var(--haptic-deep-pink);
   color: #fff;
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(220, 38, 38, 0.35);
+  box-shadow: 0 4px 14px var(--haptic-deep-pink-shadow);
   transition:
     background 0.15s ease,
     transform 0.15s ease,
@@ -976,14 +1714,15 @@ body {
 
 .compact-haptic-delete-svg {
   display: block;
-  width: 1.22rem;
-  height: 1.22rem;
+  width: 0.92rem;
+  height: 0.92rem;
+  transform: translateY(-2px);
 }
 
 .compact-haptic-delete:hover {
-  background: #ef4444;
+  background: var(--haptic-deep-pink-hover);
   transform: scale(1.03);
-  box-shadow: 0 6px 18px rgba(239, 68, 68, 0.42);
+  box-shadow: 0 6px 18px var(--haptic-deep-pink-shadow-hover);
 }
 
 .compact-haptic-delete:active {
@@ -991,7 +1730,7 @@ body {
 }
 
 .compact-haptic-delete:focus-visible {
-  outline: 2px solid #fca5a5;
+  outline: 2px solid #f472b6;
   outline-offset: 2px;
 }
 
@@ -1002,57 +1741,134 @@ body {
   width: 100%;
   max-width: 100%;
   margin-top: 0;
-  padding: 0.65rem 0.65rem 0.65rem 0.85rem;
+  padding: 0.4rem 0.55rem;
   box-sizing: border-box;
-  gap: 0;
+  gap: var(--haptic-uniform-gap);
 }
 
 .editor-haptic-stack .compact-row--single {
+  display: flex;
   flex: 1;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 0;
+  gap: var(--haptic-uniform-gap);
   min-width: 0;
+  overflow: visible;
+}
+
+.editor-haptic-stack .compact-haptic-identity {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--haptic-identity-gap);
+}
+
+.editor-haptic-stack .compact-haptic-title {
+  flex-shrink: 0;
+  text-align: right;
+  margin: 0;
+  margin-left: var(--haptic-number-inset);
+  min-width: 1.15rem;
+  font-variant-numeric: proportional-nums;
+  font-feature-settings: "tnum" off;
+}
+
+.editor-haptic-stack .compact-inline-field--impact {
+  flex-shrink: 0;
+  margin: 0;
+  margin-left: -0.12rem;
+  width: var(--haptic-impact-dropdown-w);
+  min-width: var(--haptic-impact-dropdown-w);
+  max-width: var(--haptic-impact-dropdown-w);
+}
+
+.editor-haptic-stack .meet-dropdown--impact {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.editor-haptic-stack .meet-dropdown--impact .meet-dropdown-menu {
+  width: 100%;
+  min-width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  top: calc(100% + 0.1rem);
+  padding: 0.08rem;
+  border-radius: 8px;
+}
+
+.editor-haptic-stack .meet-dropdown-option {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
+  box-sizing: border-box;
+  padding: var(--haptic-dropdown-py) var(--haptic-dropdown-px);
+  font-size: var(--haptic-control-font);
+  line-height: 1;
+  border-radius: 6px;
+}
+
+.editor-haptic-stack .compact-phases-cluster {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  gap: var(--haptic-uniform-gap);
+  min-width: 0;
+}
+
+.editor-haptic-stack .compact-haptic-endcap {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: var(--haptic-uniform-gap);
+  margin-left: auto;
+  padding-left: 0;
+}
+
+.editor-haptic-stack .dock-text-btn.compact-haptic-preview {
+  flex-shrink: 0;
+  margin: 0;
 }
 
 .compact-haptic-title {
   flex-shrink: 0;
-  font-size: 1.12rem;
+  font-size: var(--haptic-control-font);
   font-weight: 700;
+  line-height: var(--haptic-control-line);
+  font-family: var(--meet-font);
   color: var(--meet-accent);
   white-space: nowrap;
   letter-spacing: -0.02em;
-  margin-right: 0.7rem;
-  min-width: 1.25rem;
-  text-align: center;
-}
-
-.editor-haptic-stack .compact-inline-field--impact {
-  margin-right: 0.85rem;
+  min-width: 0;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
 }
 
 .editor-haptic-stack .compact-phase-pair {
   display: flex;
   align-items: center;
   flex-shrink: 0;
-  gap: 0;
-  margin-right: 0.5rem;
-  padding-right: 0.5rem;
-  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  gap: var(--haptic-uniform-gap);
+  width: var(--haptic-phase-pair-w);
+  min-width: var(--haptic-phase-pair-w);
+  max-width: var(--haptic-phase-pair-w);
+  margin: 0;
+  padding: 0;
+  border: none;
+  box-sizing: border-box;
 }
 
 .editor-haptic-stack .compact-phase-pair .compact-inline-field {
-  gap: 0.42rem;
-}
-
-.editor-haptic-stack .compact-phase-pair:last-of-type {
-  border-right: none;
-  margin-right: 0.45rem;
-  padding-right: 0;
+  gap: 0.35rem;
 }
 
 .editor-haptic-stack .compact-inline-field--repeats {
-  margin-right: 0.4rem;
+  margin-right: 0;
 }
 
 .editor-haptic-stack .compact-inline-field--delay {
@@ -1067,13 +1883,32 @@ body {
   min-width: 0;
 }
 
-.editor-haptic-stack .compact-haptic-preview {
-  margin-left: auto;
+.editor-haptic-stack .compact-haptic-endcap-divider {
+  display: block;
+  width: 1px;
+  align-self: stretch;
+  min-height: var(--haptic-control-h);
+  margin: 0;
+  background: rgba(255, 255, 255, 0.16);
   flex-shrink: 0;
 }
 
-.compact-haptic--selected {
-  box-shadow: 0 0 0 2px rgba(54, 211, 153, 0.45);
+.editor-workspace .editor-haptic-stack .compact-haptic--selected:not(.compact-haptic--stopped) {
+  border-color: var(--meet-accent);
+  box-shadow: none;
+}
+
+.editor-workspace .editor-haptic-stack .compact-haptic.glass-pill.compact-haptic--stopped {
+  border: 1px solid var(--meet-accent);
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.editor-workspace .editor-haptic-stack .compact-haptic.compact-haptic--selected.compact-haptic--stopped {
+  border-color: var(--meet-accent);
+  box-shadow: none;
 }
 
 .compact-impact-field {
@@ -1091,7 +1926,8 @@ body {
 }
 
 .editor-haptic-stack .compact-phase-pair .compact-impact-label {
-  font-size: 0.76rem;
+  font-size: var(--haptic-control-font);
+  line-height: var(--haptic-control-line);
   color: var(--meet-text);
   font-weight: 500;
 }
@@ -1131,6 +1967,15 @@ body {
 .meet-dropdown--impact .meet-dropdown-menu {
   min-width: 100%;
   box-sizing: border-box;
+  padding: 0.22rem;
+  border-radius: 12px;
+}
+
+.meet-dropdown--impact .meet-dropdown-option {
+  padding: 0.34rem 0.55rem;
+  font-size: 0.72rem;
+  line-height: 1.15;
+  border-radius: 8px;
 }
 
 .meet-dropdown-trigger {
@@ -1166,16 +2011,39 @@ body {
 }
 
 .editor-haptic-stack .meet-dropdown-value {
-  overflow: visible;
-  text-overflow: clip;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
+  text-align: left;
   color: var(--meet-accent);
   font-weight: 600;
-  font-size: 0.84rem;
+  font-size: var(--haptic-control-font);
+  line-height: var(--haptic-control-line);
 }
 
 .editor-haptic-stack .meet-dropdown-trigger {
-  font-size: 0.84rem;
-  padding: 0.42rem 0.6rem;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--haptic-control-font);
+  line-height: var(--haptic-control-line);
+  height: var(--haptic-field-h);
+  min-height: var(--haptic-field-h);
+  padding: 0 var(--haptic-dropdown-px);
+  border-radius: 8px;
+  text-align: left;
+}
+
+.editor-haptic-stack .meet-dropdown-size-probe {
+  display: none;
+}
+
+.editor-haptic-stack .meet-dropdown-chevron {
+  width: 12px;
+  height: 12px;
 }
 
 .meet-dropdown-chevron {
@@ -1257,18 +2125,20 @@ body {
 
 .editor-haptic-stack .compact-num {
   box-sizing: border-box;
-  width: 2.25rem;
-  min-width: 2.25rem;
-  max-width: 2.25rem;
-  padding: 0.4rem 0.22rem;
-  border-radius: 12px;
+  width: 1.85rem;
+  min-width: 1.85rem;
+  max-width: 1.85rem;
+  height: var(--haptic-field-h);
+  padding: 0 0.12rem;
+  border-radius: var(--haptic-pill-radius);
   border: 1px solid var(--meet-border);
   background: var(--meet-panel-2);
-  color: var(--meet-text);
-  font-weight: 500;
-  font: inherit;
-  font-size: 0.84rem;
-  font-family: "JetBrains Mono", monospace;
+  color: #fff;
+  font-weight: 600;
+  font-size: var(--haptic-control-font);
+  line-height: var(--haptic-control-line);
+  font-family: var(--meet-font);
+  font-variant-numeric: tabular-nums;
   text-align: center;
   -moz-appearance: textfield;
   appearance: textfield;
@@ -1281,10 +2151,10 @@ body {
 }
 
 .editor-haptic-stack .compact-impact-label {
-  font-size: 0.75rem;
+  font-size: var(--haptic-control-font);
+  line-height: var(--haptic-control-line);
   white-space: nowrap;
 }
-
 
 .compact-num:focus-visible {
   outline: 2px solid var(--meet-accent);
@@ -1315,6 +2185,10 @@ body {
   cursor: pointer;
 }
 
+.editor-workspace .frame-header-export--pill {
+  border-radius: 999px;
+}
+
 .editor-workspace .frame-header-export:disabled {
   opacity: 0.4;
   cursor: not-allowed;
@@ -1343,11 +2217,81 @@ body {
   filter: brightness(1.06);
 }
 
+.editor-haptic-stack .compact-haptic-add-step,
+.editor-haptic-stack .compact-haptic-remove-step {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: var(--haptic-control-h);
+  height: var(--haptic-control-h);
+  min-width: var(--haptic-control-h);
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: var(--haptic-pill-radius);
+  cursor: pointer;
+  transition:
+    filter 0.15s ease,
+    transform 0.15s ease,
+    box-shadow 0.15s ease,
+    background 0.15s ease;
+}
+
+.editor-haptic-stack .compact-haptic-add-step {
+  background: var(--meet-accent);
+  color: #062f2c;
+  box-shadow: 0 2px 10px rgba(20, 216, 200, 0.35);
+}
+
+.editor-haptic-stack .compact-haptic-remove-step {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--haptic-deep-pink);
+  color: #fff;
+  box-shadow: 0 2px 10px var(--haptic-deep-pink-shadow);
+}
+
+.editor-haptic-stack .compact-haptic-add-step-icon,
+.editor-haptic-stack .compact-haptic-remove-step-icon {
+  display: block;
+}
+
+.editor-haptic-stack .compact-haptic-add-step:not(:disabled):hover {
+  filter: brightness(1.06);
+  transform: scale(1.04);
+}
+
+.editor-haptic-stack .compact-haptic-remove-step:not(:disabled):hover {
+  background: var(--haptic-deep-pink-hover);
+  transform: scale(1.04);
+  box-shadow: 0 4px 14px var(--haptic-deep-pink-shadow-hover);
+}
+
+.editor-haptic-stack .compact-haptic-add-step:active,
+.editor-haptic-stack .compact-haptic-remove-step:active {
+  transform: scale(0.97);
+}
+
+.editor-haptic-stack .compact-haptic-add-step:focus-visible {
+  outline: 2px solid rgba(20, 216, 200, 0.85);
+  outline-offset: 2px;
+}
+
+.editor-haptic-stack .compact-haptic-remove-step:focus-visible {
+  outline: 2px solid #f472b6;
+  outline-offset: 2px;
+}
+
 .editor-workspace .editor-haptic-stack .dock-text-btn.compact-haptic-preview {
   background: #ffffff;
   color: #141416;
   border: 1px solid rgba(255, 255, 255, 0.92);
   font-weight: 600;
+  font-size: var(--haptic-control-font);
+  line-height: var(--haptic-control-line);
+  padding: var(--haptic-control-py) 0.72rem;
+  border-radius: var(--haptic-pill-radius);
+  min-height: var(--haptic-control-h);
+  box-sizing: border-box;
 }
 
 .editor-workspace .editor-haptic-stack .dock-text-btn.compact-haptic-preview:not(:disabled):hover {

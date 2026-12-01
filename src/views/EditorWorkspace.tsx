@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppHeader } from "../components/AppHeader";
 import { CompactHapticEditor } from "../components/CompactHapticEditor";
+import { ProjectDetailPanel } from "../components/ProjectDetailPanel";
 import { PlaybackDock } from "../components/PlaybackDock";
 import { VideoStage } from "../components/VideoStage";
-import { getVideoBlob, loadProjects, persistProjects } from "../lib/projectDb";
+import {
+  deleteProjectVideos,
+  getVideoBlob,
+  loadProjects,
+  persistProjects,
+} from "../lib/projectDb";
 import { resumeAudio } from "../lib/hapticAudio";
 import { buildAutoEvent } from "../lib/hapticDefaults";
 import { resetPlayedIfAtStart, syncHapticsOnTime } from "../lib/hapticPlayback";
@@ -13,12 +19,14 @@ import {
   exportVideoWithHapticOverlays,
   safeExportFilename,
 } from "../lib/videoExport";
+import type { Project } from "../types/project";
 import type { HapticEvent } from "../types/haptic";
 import {
   DEFAULT_DETECTION,
   buildEventNumberMap,
   nextHapticSequence,
   normalizeHapticPattern,
+  reassignHapticSequences,
   sortEventsBySequence,
 } from "../types/haptic";
 
@@ -37,7 +45,7 @@ type Props = {
 export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
-  const [projectName, setProjectName] = useState("");
+  const [project, setProject] = useState<Project | null>(null);
   const [duration, setDuration] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [events, setEvents] = useState<HapticEvent[]>([]);
@@ -47,9 +55,12 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
   const [exporting, setExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [stoppedAtHapticId, setStoppedAtHapticId] = useState<string | null>(null);
   const playedAtRef = useRef<Set<string>>(new Set());
   const lastVideoTimeRef = useRef(0);
   const rafRef = useRef(0);
+  const videoColumnRef = useRef<HTMLDivElement>(null);
+  const [videoColumnHeight, setVideoColumnHeight] = useState<number | null>(null);
   const hasHydratedRef = useRef(false);
   const eventsRef = useRef(events);
   const durationRef = useRef(duration);
@@ -58,6 +69,29 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
   durationRef.current = duration;
 
   const eventNumbers = useMemo(() => buildEventNumberMap(events), [events]);
+
+  const canSkipToPreviousHaptic = useMemo(() => {
+    if (events.length === 0) return false;
+    const hasPrevMarker = events.some((e) => e.timeSec < currentTime - 0.02);
+    return hasPrevMarker || currentTime > 0.02;
+  }, [events, currentTime]);
+
+  const canSkipToNextHaptic = useMemo(() => {
+    if (events.length === 0) return false;
+    return events.some((e) => e.timeSec > currentTime + 0.02);
+  }, [events, currentTime]);
+
+  const projectName = project?.name.trim() || "Untitled project";
+
+  const panelProject = useMemo((): Project | null => {
+    if (!project) return null;
+    return {
+      ...project,
+      videos: project.videos.map((v) =>
+        v.id === videoId ? { ...v, haptics: events, durationSec: duration } : v
+      ),
+    };
+  }, [project, videoId, events, duration]);
 
   const persistHaptics = useCallback(
     (next: HapticEvent[], durationSec: number) => {
@@ -92,7 +126,7 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
       if (cancelled || !blob) return;
       const url = URL.createObjectURL(blob);
       setVideoUrl(url);
-      setProjectName(project.name.trim() || "Untitled project");
+      setProject({ ...project });
       setEvents(video.haptics.map(normalizeHapticPattern));
       setDuration(video.durationSec);
       hasHydratedRef.current = true;
@@ -109,6 +143,16 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
     if (!duration && events.length === 0) return;
     persistHaptics(events, duration);
   }, [events, duration, persistHaptics]);
+
+  useEffect(() => {
+    const el = videoColumnRef.current;
+    if (!el) return;
+    const sync = () => setVideoColumnHeight(el.getBoundingClientRect().height);
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [videoUrl, duration, events.length]);
 
   const runDeferredSave = useCallback(() => {
     const active = document.activeElement;
@@ -128,6 +172,43 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
       onBack();
     }, 0);
   }, [flushSave, onBack]);
+
+  const handleProjectChange = useCallback((patch: Partial<Project>) => {
+    setProject((p) => (p ? { ...p, ...patch } : p));
+  }, []);
+
+  const handleProjectSave = useCallback(() => {
+    setProject((current) => {
+      if (!current) return current;
+      const next: Project = {
+        ...current,
+        updatedAt: new Date().toISOString(),
+        videos: current.videos.map((v) =>
+          v.id === videoId
+            ? {
+                ...v,
+                haptics: eventsRef.current,
+                durationSec: durationRef.current,
+              }
+            : v
+        ),
+      };
+      const all = loadProjects();
+      const idx = all.findIndex((p) => p.id === projectId);
+      if (idx >= 0) {
+        all[idx] = next;
+        persistProjects(all);
+      }
+      return next;
+    });
+  }, [projectId, videoId]);
+
+  const handleProjectDelete = useCallback(async () => {
+    await deleteProjectVideos(projectId);
+    const all = loadProjects().filter((p) => p.id !== projectId);
+    persistProjects(all);
+    onBack();
+  }, [projectId, onBack]);
 
   const runAnalysis = async () => {
     const video = videoRef.current;
@@ -159,7 +240,28 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
 
   const tickHaptics = useCallback(
     (t: number) => {
-      syncHapticsOnTime(lastVideoTimeRef.current, t, events, playedAtRef.current);
+      const prev = lastVideoTimeRef.current;
+      const video = videoRef.current;
+
+      if (video && !video.paused && events.length > 0) {
+        const sorted = [...events].sort((a, b) => a.timeSec - b.timeSec);
+        for (const ev of sorted) {
+          if (prev < ev.timeSec && t >= ev.timeSec) {
+            video.pause();
+            const stopAt = ev.timeSec;
+            video.currentTime = stopAt;
+            lastVideoTimeRef.current = stopAt;
+            setCurrentTime(stopAt);
+            setSelectedId(ev.id);
+            setStoppedAtHapticId(ev.id);
+            playedAtRef.current.add(ev.id);
+            syncHapticsOnTime(prev, stopAt, events, playedAtRef.current);
+            return;
+          }
+        }
+      }
+
+      syncHapticsOnTime(prev, t, events, playedAtRef.current);
       lastVideoTimeRef.current = t;
       setCurrentTime(t);
     },
@@ -171,6 +273,7 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
     if (!video) return;
     const onPlay = () => {
       setIsPlaying(true);
+      setStoppedAtHapticId(null);
       void resumeAudio();
       resetPlayedIfAtStart(video.currentTime, playedAtRef.current);
       lastVideoTimeRef.current = video.currentTime;
@@ -188,6 +291,9 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
     const onPause = () => {
       setIsPlaying(false);
       cancelAnimationFrame(rafRef.current);
+      const t = video.currentTime;
+      const atMarker = eventsRef.current.find((e) => Math.abs(e.timeSec - t) < 0.045);
+      setStoppedAtHapticId(atMarker ? atMarker.id : null);
     };
     video.addEventListener("play", onPlay);
     video.addEventListener("pause", onPause);
@@ -204,19 +310,49 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
     playedAtRef.current.clear();
     lastVideoTimeRef.current = time;
     setCurrentTime(time);
+    const atMarker = events.find((e) => Math.abs(e.timeSec - time) < 0.04);
+    setStoppedAtHapticId(video?.paused && atMarker ? atMarker.id : null);
   };
 
-  const skipMarker = (dir: -1 | 1) => {
+  const skipToNextHaptic = () => {
     const sorted = [...events].sort((a, b) => a.timeSec - b.timeSec);
-    if (!sorted.length) return;
-    const target =
-      dir === 1
-        ? sorted.find((e) => e.timeSec > currentTime + 0.05)
-        : [...sorted].reverse().find((e) => e.timeSec < currentTime - 0.05);
-    if (target) {
-      onSeek(target.timeSec);
-      setSelectedId(target.id);
+    const next = sorted.find((e) => e.timeSec > currentTime + 0.02);
+    if (!next) return;
+    const video = videoRef.current;
+    if (video) {
+      video.pause();
+      video.currentTime = next.timeSec;
     }
+    playedAtRef.current.add(next.id);
+    lastVideoTimeRef.current = next.timeSec;
+    setCurrentTime(next.timeSec);
+    setSelectedId(next.id);
+    setStoppedAtHapticId(next.id);
+  };
+
+  const skipToPreviousHaptic = () => {
+    const sorted = [...events].sort((a, b) => a.timeSec - b.timeSec);
+    const prev = [...sorted].reverse().find((e) => e.timeSec < currentTime - 0.02);
+    const video = videoRef.current;
+    if (!video) return;
+
+    if (!prev) {
+      if (currentTime <= 0.02) return;
+      video.pause();
+      video.currentTime = 0;
+      lastVideoTimeRef.current = 0;
+      setCurrentTime(0);
+      setStoppedAtHapticId(null);
+      return;
+    }
+
+    video.pause();
+    video.currentTime = prev.timeSec;
+    playedAtRef.current.delete(prev.id);
+    lastVideoTimeRef.current = prev.timeSec;
+    setCurrentTime(prev.timeSec);
+    setSelectedId(prev.id);
+    setStoppedAtHapticId(prev.id);
   };
 
   const togglePlay = async () => {
@@ -271,26 +407,28 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
       <AppHeader
         onBack={handleBack}
         backLabel="Home"
-        rightSlot={
-          <button
-            type="button"
-            className="dock-text-btn frame-header-export"
-            disabled={!videoUrl || exporting || analyzing}
-            onClick={() => void runExport()}
-          >
-            {exporting ? `${Math.round(exportProgress * 100)}%` : "Export"}
-          </button>
-        }
+        title={projectName || "Untitled project"}
       />
 
       <div className="editor-media-column">
-        <div className="editor-media-hero">
+        <div
+          className="editor-media-hero"
+          style={
+            videoColumnHeight != null
+              ? ({ ["--editor-panel-max-h"]: `${videoColumnHeight}px` } as React.CSSProperties)
+              : undefined
+          }
+        >
+        <div className="editor-video-column" ref={videoColumnRef}>
         <VideoStage
         videoRef={videoRef}
         videoUrl={videoUrl}
         title={projectName || "Untitled project"}
+        showStageTitle={false}
         duration={duration}
         currentTime={currentTime}
+        isPlaying={isPlaying}
+        stoppedAtHapticId={stoppedAtHapticId}
         events={events}
         selectedId={selectedId}
         onLoadedMetadata={setDuration}
@@ -316,27 +454,54 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
         }}
         eventNumbers={eventNumbers}
         emptySlot={<p className="meet-muted">Video missing from storage.</p>}
+        playerControls={
+          <PlaybackDock
+            layout="player"
+            isPlaying={isPlaying}
+            hasVideo={!!videoUrl}
+            currentLabel={`${formatTime(currentTime)} / ${formatTime(duration)}`}
+            projectTitle={projectName || "Untitled project"}
+            onTogglePlay={() => void togglePlay()}
+            onSkipToPreviousHaptic={events.length > 0 ? skipToPreviousHaptic : undefined}
+            onSkipToNextHaptic={events.length > 0 ? skipToNextHaptic : undefined}
+            canSkipToPreviousHaptic={canSkipToPreviousHaptic}
+            canSkipToNextHaptic={canSkipToNextHaptic}
+            onSkipBack={() => {}}
+            onSkipForward={() => {}}
+            onAddHaptic={() => void addManualAtPlayhead()}
+            eventCount={events.length}
+            exporting={exporting}
+            rightSlot={
+              <button
+                type="button"
+                className="video-chrome-action-btn"
+                disabled={!videoUrl || analyzing || exporting}
+                onClick={() => void runAnalysis()}
+              >
+                {analyzing ? `${Math.round(analyzeProgress * 100)}%` : "Auto Haptic"}
+              </button>
+            }
+          />
+        }
         />
-
-        <PlaybackDock
-          isPlaying={isPlaying}
-          hasVideo={!!videoUrl}
-          currentLabel={`${formatTime(currentTime)} / ${formatTime(duration)}`}
-          onTogglePlay={() => void togglePlay()}
-          onSkipBack={() => skipMarker(-1)}
-          onSkipForward={() => skipMarker(1)}
-          onAddHaptic={() => void addManualAtPlayhead()}
-          eventCount={events.length}
-          onDetect={() => void runAnalysis()}
-          analyzing={analyzing}
-          detectLabel={analyzing ? `${Math.round(analyzeProgress * 100)}%` : "Detect"}
-          exporting={exporting}
-        />
+        </div>
+        {panelProject && (
+          <ProjectDetailPanel
+            variant="editor"
+            project={panelProject}
+            isNew={false}
+            onChange={handleProjectChange}
+            onSave={handleProjectSave}
+            onDelete={() => void handleProjectDelete()}
+            onExport={() => void runExport()}
+            exporting={exporting}
+            exportProgress={exportProgress}
+            exportDisabled={!videoUrl || analyzing}
+          />
+        )}
         </div>
 
         {events.length > 0 && (
-          <>
-            <div className="editor-haptic-divider" role="presentation" aria-hidden />
             <section className="editor-haptics-region" aria-label="Haptic markers">
               <div className="editor-haptic-stack">
             {sortEventsBySequence(events).map((ev) => (
@@ -345,6 +510,7 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
                 event={ev}
                 hapticNumber={eventNumbers.get(ev.id) ?? 1}
                 isSelected={ev.id === selectedId}
+                isStoppedAt={ev.id === stoppedAtHapticId}
                 onSelect={() => {
                   setSelectedId(ev.id);
                   onSeek(ev.timeSec);
@@ -355,15 +521,17 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
                   );
                 }}
                 onClose={() => {
-                  setEvents((prev) => prev.filter((e) => e.id !== ev.id));
+                  setEvents((prev) =>
+                    reassignHapticSequences(prev.filter((e) => e.id !== ev.id))
+                  );
                   setSelectedId((id) => (id === ev.id ? null : id));
+                  setStoppedAtHapticId((id) => (id === ev.id ? null : id));
                   playedAtRef.current.delete(ev.id);
                 }}
               />
             ))}
               </div>
             </section>
-          </>
         )}
       </div>
 

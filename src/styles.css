@@ -10,7 +10,7 @@
   --notif: #fbbf24;
   --impact: #6ee7b7;
   --select: #c4b5fd;
-  font-family: "DM Sans", system-ui, sans-serif;
+  font-family: var(--meet-font, "Mikado", system-ui, sans-serif);
   color: var(--text);
   background: var(--bg);
 }
@@ -268,9 +268,11 @@ body {
   border: 2px solid #fff;
   flex-shrink: 0;
   font-size: 0.62rem;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: "Mikado", var(--meet-font, system-ui, sans-serif);
+  font-variant-numeric: proportional-nums;
+  letter-spacing: -0.02em;
   pointer-events: none;
   user-select: none;
   transition: transform 0.12s ease, box-shadow 0.12s ease;
@@ -295,7 +297,8 @@ body {
   font-size: 0.75rem;
   color: var(--muted);
   margin-top: 0.25rem;
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--meet-font, "Mikado", system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
 }
 
 .editor {
@@ -332,7 +335,8 @@ body {
 
 .time-tag {
   margin: 0.35rem 0 1rem;
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--meet-font, "Mikado", system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
   color: var(--accent);
   font-size: 0.9rem;
 }

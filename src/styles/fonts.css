@@ -1,0 +1,23 @@
+@font-face {
+  font-family: "Mikado";
+  src: url("/fonts/Mikado-Medium.otf") format("opentype");
+  font-weight: 400 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Mikado";
+  src: url("/fonts/Mikado-Bold.otf") format("opentype");
+  font-weight: 700 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Mikado";
+  src: url("/fonts/Mikado-Black.otf") format("opentype");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}

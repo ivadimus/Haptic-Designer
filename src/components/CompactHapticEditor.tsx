@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ImpactStyleDropdown } from "./ImpactStyleDropdown";
-import { IconTrash } from "./icons";
+import { IconMinus, IconPlus, IconTrash } from "./icons";
 import { playHapticPreview, resumeAudio } from "../lib/hapticAudio";
 import {
   clampDelayMs,
@@ -10,6 +10,7 @@ import {
   HAPTIC_PATTERN_PHASE_COUNT,
   HAPTIC_PULSE_COUNT_MAX,
   HAPTIC_PULSE_COUNT_MIN,
+  countVisiblePatternPhases,
   normalizeHapticPattern,
   resolvePatternPhases,
   type HapticEvent,
@@ -21,6 +22,7 @@ type Props = {
   event: HapticEvent | null;
   hapticNumber: number;
   isSelected?: boolean;
+  isStoppedAt?: boolean;
   onSelect?: () => void;
   onChange: (patch: Partial<HapticEvent>) => void;
   onClose: () => void;
@@ -49,6 +51,7 @@ export function CompactHapticEditor({
   event,
   hapticNumber,
   isSelected,
+  isStoppedAt,
   onSelect,
   onChange,
   onClose,
@@ -62,6 +65,7 @@ export function CompactHapticEditor({
 
   if (!event) return null;
 
+  const visiblePhaseCount = countVisiblePatternPhases(event);
   const impactStyle = event.impactStyle;
 
   const previewPattern = (ev: HapticEvent) => {
@@ -117,30 +121,48 @@ export function CompactHapticEditor({
     pushPhases(next);
   };
 
+  const addPatternStep = () => {
+    if (visiblePhaseCount >= HAPTIC_PATTERN_PHASE_COUNT) return;
+    const phases = resolvePatternPhases(event);
+    const nextIndex = visiblePhaseCount;
+    phases[nextIndex] = { pulseCount: 1, delayMs: 0 };
+    pushPhases(phases);
+  };
+
+  const removeLastPatternStep = () => {
+    if (visiblePhaseCount <= 1) return;
+    const phases = resolvePatternPhases(event);
+    const removeAt = visiblePhaseCount - 1;
+    phases[removeAt] = { pulseCount: 0, delayMs: 0 };
+    pushPhases(phases);
+  };
+
   const stopBubble = (e: React.SyntheticEvent) => e.stopPropagation();
 
   return (
     <div className="compact-haptic-outer">
       <section
-        className={`compact-haptic glass-pill${isSelected ? " compact-haptic--selected" : ""}`}
+        className={`compact-haptic glass-pill${isSelected ? " compact-haptic--selected" : ""}${isStoppedAt ? " compact-haptic--stopped" : ""}`}
         role="region"
         aria-label={`Haptic ${hapticNumber} settings`}
         onPointerDown={() => onSelect?.()}
       >
         <div className="compact-row compact-row--single">
-          <span className="compact-haptic-title" aria-label={`Haptic ${hapticNumber}`}>
-            {hapticNumber}
-          </span>
-
-          <div className="compact-inline-field compact-inline-field--impact">
-            <ImpactStyleDropdown
-              value={impactStyle}
-              onChange={onImpactPick}
-              onPointerDown={stopBubble}
-            />
+          <div className="compact-haptic-identity">
+            <span className="compact-haptic-title" aria-label={`Haptic ${hapticNumber}`}>
+              {hapticNumber}
+            </span>
+            <div className="compact-inline-field compact-inline-field--impact">
+              <ImpactStyleDropdown
+                value={impactStyle}
+                onChange={onImpactPick}
+                onPointerDown={stopBubble}
+              />
+            </div>
           </div>
 
-          {Array.from({ length: HAPTIC_PATTERN_PHASE_COUNT }, (_, phaseIndex) => (
+          <div className="compact-phases-cluster">
+            {Array.from({ length: visiblePhaseCount }, (_, phaseIndex) => (
             <div key={phaseIndex} className="compact-phase-pair">
               <label
                 className="compact-inline-field compact-inline-field--repeats"
@@ -201,8 +223,34 @@ export function CompactHapticEditor({
                 />
               </label>
             </div>
-          ))}
-
+            ))}
+            {visiblePhaseCount > 1 ? (
+              <button
+                type="button"
+                className="compact-haptic-remove-step"
+                onPointerDown={stopBubble}
+                onClick={removeLastPatternStep}
+                aria-label="Remove last repeat and delay step"
+                title="Remove step"
+              >
+                <IconMinus className="compact-haptic-remove-step-icon" />
+              </button>
+            ) : null}
+            {visiblePhaseCount < HAPTIC_PATTERN_PHASE_COUNT ? (
+              <button
+                type="button"
+                className="compact-haptic-add-step"
+                onPointerDown={stopBubble}
+                onClick={addPatternStep}
+                aria-label="Add repeat and delay step"
+                title="Add step"
+              >
+                <IconPlus className="compact-haptic-add-step-icon" />
+              </button>
+            ) : null}
+          </div>
+        </div>
+        <div className="compact-haptic-endcap">
           <button
             type="button"
             className="dock-text-btn compact-haptic-preview"
@@ -211,20 +259,22 @@ export function CompactHapticEditor({
           >
             Preview
           </button>
+          <span className="compact-haptic-endcap-divider" role="presentation" aria-hidden />
+          <button
+            type="button"
+            className="compact-haptic-delete"
+            onPointerDown={stopBubble}
+            onClick={(e) => {
+              e.stopPropagation();
+              onClose();
+            }}
+            aria-label={`Delete Haptic ${hapticNumber}`}
+            title="Delete haptic"
+          >
+            <IconTrash className="compact-haptic-delete-svg" />
+          </button>
         </div>
       </section>
-      <button
-        type="button"
-        className="compact-haptic-delete"
-        onClick={(e) => {
-          e.stopPropagation();
-          onClose();
-        }}
-        aria-label={`Delete Haptic ${hapticNumber}`}
-        title="Delete haptic"
-      >
-        <IconTrash className="compact-haptic-delete-svg" />
-      </button>
     </div>
   );
 }

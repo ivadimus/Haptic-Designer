@@ -44,12 +44,12 @@ function drawOverlayLabel(
 
   let maxText = 0;
   for (const line of lines) {
-    ctx.font = `600 ${baseSize}px "DM Sans", system-ui, sans-serif`;
+    ctx.font = `600 ${baseSize}px "Mikado", system-ui, sans-serif`;
     maxText = Math.max(maxText, ctx.measureText(line).width);
   }
 
   const titleSize = Math.round(baseSize * 1.12);
-  ctx.font = `700 ${titleSize}px "DM Sans", system-ui, sans-serif`;
+  ctx.font = `700 ${titleSize}px "Mikado", system-ui, sans-serif`;
   maxText = Math.max(maxText, ctx.measureText(lines[0] ?? "").width);
 
   const boxW = maxText + pad * 2.2;
@@ -67,7 +67,7 @@ function drawOverlayLabel(
   lines.forEach((line, i) => {
     const isTitle = i === 0;
     const size = isTitle ? titleSize : baseSize;
-    ctx.font = `${isTitle ? 700 : 500} ${size}px "DM Sans", system-ui, sans-serif`;
+    ctx.font = `${isTitle ? 700 : 500} ${size}px "Mikado", system-ui, sans-serif`;
     ctx.fillStyle = isTitle ? "#14d8c8" : "#f4f4f5";
     const textY = y + pad + size + i * lineGap;
     ctx.fillText(line, x + pad * 1.1, textY);

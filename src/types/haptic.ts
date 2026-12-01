@@ -118,9 +118,25 @@ export function buildEventNumberMap(events: HapticEvent[]): Map<string, number> 
   const sorted = sortEventsBySequence(events);
   const map = new Map<string, number>();
   sorted.forEach((e, i) => {
-    map.set(e.id, resolveHapticSequence(e, i + 1));
+    map.set(e.id, i + 1);
   });
   return map;
+}
+
+/** After delete (or bulk edit), keep sequence + label consecutive 1…n by timeline order. */
+export function reassignHapticSequences(events: HapticEvent[]): HapticEvent[] {
+  const sorted = [...events].sort((a, b) => {
+    const t = a.timeSec - b.timeSec;
+    if (t !== 0) return t;
+    const sa = a.sequence ?? parseHapticSequence(a.label) ?? 0;
+    const sb = b.sequence ?? parseHapticSequence(b.label) ?? 0;
+    return sa - sb;
+  });
+  return sorted.map((e, i) => ({
+    ...e,
+    sequence: i + 1,
+    label: `Haptic ${i + 1}`,
+  }));
 }
 
 export function eventDisplayName(e: HapticEvent): string {
@@ -224,6 +240,16 @@ export function isPatternPhaseActive(
 ): boolean {
   if (phaseIndex === 0) return pulseCountAtLeastOne(phase.pulseCount);
   return phase.pulseCount > 0;
+}
+
+/** How many Repeat/Delay rows to show in the editor (1–3). */
+export function countVisiblePatternPhases(event: HapticEvent): number {
+  const phases = resolvePatternPhases(event);
+  let count = 1;
+  for (let i = 1; i < phases.length; i++) {
+    if (isPatternPhaseActive(i, phases[i]!)) count = i + 1;
+  }
+  return count;
 }
 
 function pulseCountAtLeastOne(pulseCount: number): boolean {

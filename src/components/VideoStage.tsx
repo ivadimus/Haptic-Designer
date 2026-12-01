@@ -18,6 +18,11 @@ type Props = {
   onMoveEvent?: (id: string, timeSec: number) => void;
   eventNumbers?: Map<string, number>;
   emptySlot?: React.ReactNode;
+  showStageTitle?: boolean;
+  overlayTopRight?: React.ReactNode;
+  playerControls?: React.ReactNode;
+  isPlaying?: boolean;
+  stoppedAtHapticId?: string | null;
 };
 
 export function VideoStage({
@@ -36,16 +41,26 @@ export function VideoStage({
   onMoveEvent,
   eventNumbers,
   emptySlot,
+  showStageTitle = true,
+  overlayTopRight,
+  playerControls,
+  isPlaying = false,
+  stoppedAtHapticId = null,
 }: Props) {
   return (
     <section className="video-stage glass-panel">
-      <header className="stage-header stage-header--title-only">
-        <h1 className="stage-title">{title}</h1>
-      </header>
+      {showStageTitle && (
+        <header className="stage-header stage-header--title-only">
+          <h1 className="stage-title">{title}</h1>
+        </header>
+      )}
 
       <div className="stage-body">
         {videoUrl ? (
-          <div className="video-frame">
+          <div className="video-frame video-frame--embedded">
+            {overlayTopRight ? (
+              <div className="video-frame-overlay-top">{overlayTopRight}</div>
+            ) : null}
             <video
               ref={videoRef}
               className="video"
@@ -55,19 +70,42 @@ export function VideoStage({
               onTimeUpdate={onTimeUpdate}
               onSeeked={onSeeked}
             />
-            <section className="video-scrub glass-scrub" aria-label="Timeline">
-              <Timeline
-                duration={duration}
-                currentTime={currentTime}
-                events={events}
-                selectedId={selectedId}
-                onSelect={onSelect}
-                onSeek={onSeek}
-                onMoveEvent={onMoveEvent}
-                eventNumbers={eventNumbers}
-                overlay
-              />
-            </section>
+            {playerControls ? (
+              <div className="video-chrome-bottom" aria-label="Player controls">
+                <section className="video-chrome-scrub glass-scrub" aria-label="Timeline">
+                  <Timeline
+                    duration={duration}
+                    currentTime={currentTime}
+                    events={events}
+                    selectedId={selectedId}
+                    onSelect={onSelect}
+                    onSeek={onSeek}
+                    onMoveEvent={onMoveEvent}
+                    eventNumbers={eventNumbers}
+                    overlay
+                    showLabels={false}
+                    markerStyle="tick"
+                    isPlaying={isPlaying}
+                    stoppedAtHapticId={stoppedAtHapticId}
+                  />
+                </section>
+                <div className="video-chrome-controls">{playerControls}</div>
+              </div>
+            ) : (
+              <section className="video-scrub glass-scrub" aria-label="Timeline">
+                <Timeline
+                  duration={duration}
+                  currentTime={currentTime}
+                  events={events}
+                  selectedId={selectedId}
+                  onSelect={onSelect}
+                  onSeek={onSeek}
+                  onMoveEvent={onMoveEvent}
+                  eventNumbers={eventNumbers}
+                  overlay
+                />
+              </section>
+            )}
           </div>
         ) : (
           <div className="stage-empty">{emptySlot}</div>

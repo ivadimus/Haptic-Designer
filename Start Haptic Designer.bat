@@ -15,7 +15,8 @@ if not exist "node_modules\" (
   call npm install
 )
 
-echo Запуск Haptic Designer...
-start "" cmd /c "timeout /t 2 /nobreak >nul && start http://127.0.0.1:5173/"
-call npm run dev
+echo Сервер: http://127.0.0.1:5173/
+echo index.html двойным щелчком не открывать — только этот файл.
+start "" cmd /c "timeout /t 3 /nobreak >nul && start http://127.0.0.1:5173/"
+call npm run dev -- --host 127.0.0.1 --port 5173
 pause
