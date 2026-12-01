@@ -1,6 +1,8 @@
 export type VideoThumbResult = {
   thumbnailDataUrl: string;
   durationSec: number;
+  videoWidth: number;
+  videoHeight: number;
 };
 
 export async function captureVideoThumbnail(file: File): Promise<VideoThumbResult> {
@@ -49,6 +51,8 @@ export async function captureVideoThumbnail(file: File): Promise<VideoThumbResul
     return {
       thumbnailDataUrl: canvas.toDataURL("image/jpeg", 0.82),
       durationSec,
+      videoWidth: vw,
+      videoHeight: vh,
     };
   } finally {
     URL.revokeObjectURL(url);

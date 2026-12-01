@@ -7,6 +7,17 @@ export interface ProjectVideo {
   haptics: HapticEvent[];
   /** JPEG data URL — frame from video for project card */
   thumbnailDataUrl?: string;
+  /** Native pixel size — keeps editor frame aspect when blob is missing */
+  videoWidth?: number;
+  videoHeight?: number;
+}
+
+export function projectVideoFrameAspect(
+  video: Pick<ProjectVideo, "videoWidth" | "videoHeight"> | undefined
+): string | null {
+  if (!video?.videoWidth || !video?.videoHeight) return null;
+  if (video.videoWidth <= 0 || video.videoHeight <= 0) return null;
+  return `${video.videoWidth} / ${video.videoHeight}`;
 }
 
 export function projectCoverThumbnail(p: Project): string | undefined {
@@ -21,6 +32,12 @@ export interface Project {
   updatedAt: string;
   createdBy: string;
   videos: ProjectVideo[];
+}
+
+/** Same label as home project cards and editor header. */
+export function displayProjectName(project: Pick<Project, "name"> | null | undefined): string {
+  const trimmed = project?.name?.trim();
+  return trimmed || "Untitled project";
 }
 
 export function emptyProject(partial?: Partial<Project>): Project {

@@ -243,14 +243,16 @@ export function ProjectDetailPanel({
 
       {variant === "editor" && onExport && (
         <footer className="detail-footer detail-footer--export">
-          <button
-            type="button"
-            className="video-chrome-action-btn"
-            disabled={exportDisabled || exporting}
-            onClick={onExport}
-          >
-            {exporting ? `${Math.round(exportProgress * 100)}%` : "Export"}
-          </button>
+          <div className="detail-footer-export-track">
+            <button
+              type="button"
+              className="video-chrome-action-btn"
+              disabled={exportDisabled || exporting}
+              onClick={onExport}
+            >
+              {exporting ? `${Math.round(exportProgress * 100)}%` : "Export"}
+            </button>
+          </div>
         </footer>
       )}
 

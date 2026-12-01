@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { AppHeader } from "../components/AppHeader";
 import type { Project } from "../types/project";
 import {
+  displayProjectName,
   formatProjectCardDate,
   formatProjectDuration,
   projectCoverThumbnail,
@@ -101,7 +102,7 @@ export function HomeScreen({
                 <span className="project-card-date">
                   {formatProjectCardDate(p.updatedAt)}
                 </span>
-                <span className="project-card-title">{p.name || "Untitled project"}</span>
+                <span className="project-card-title">{displayProjectName(p)}</span>
                 <span className="project-card-meta">
                   {formatProjectDuration(projectTotalDuration(p))}
                 </span>

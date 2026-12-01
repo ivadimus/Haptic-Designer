@@ -3,13 +3,16 @@ import { AppHeader } from "../components/AppHeader";
 import { CompactHapticEditor } from "../components/CompactHapticEditor";
 import { ProjectDetailPanel } from "../components/ProjectDetailPanel";
 import { PlaybackDock } from "../components/PlaybackDock";
+import { VideoDropZone } from "../components/VideoDropZone";
 import { VideoStage } from "../components/VideoStage";
 import {
   deleteProjectVideos,
   getVideoBlob,
   loadProjects,
   persistProjects,
+  saveVideoBlob,
 } from "../lib/projectDb";
+import { captureVideoThumbnail } from "../lib/videoThumbnail";
 import { resumeAudio } from "../lib/hapticAudio";
 import { buildAutoEvent } from "../lib/hapticDefaults";
 import { resetPlayedIfAtStart, syncHapticsOnTime } from "../lib/hapticPlayback";
@@ -19,7 +22,11 @@ import {
   exportVideoWithHapticOverlays,
   safeExportFilename,
 } from "../lib/videoExport";
-import type { Project } from "../types/project";
+import {
+  displayProjectName,
+  projectVideoFrameAspect,
+  type Project,
+} from "../types/project";
 import type { HapticEvent } from "../types/haptic";
 import {
   DEFAULT_DETECTION,
@@ -45,7 +52,9 @@ type Props = {
 export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
-  const [project, setProject] = useState<Project | null>(null);
+  const [project, setProject] = useState<Project | null>(() =>
+    loadProjects().find((p) => p.id === projectId) ?? null
+  );
   const [duration, setDuration] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [events, setEvents] = useState<HapticEvent[]>([]);
@@ -81,7 +90,42 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
     return events.some((e) => e.timeSec > currentTime + 0.02);
   }, [events, currentTime]);
 
-  const projectName = project?.name.trim() || "Untitled project";
+  const projectName = displayProjectName(project);
+
+  const storedFrameAspect = useMemo(() => {
+    const video = project?.videos.find((v) => v.id === videoId);
+    return projectVideoFrameAspect(video);
+  }, [project, videoId]);
+
+  const persistVideoDimensions = useCallback(
+    (videoWidth: number, videoHeight: number) => {
+      setProject((current) => {
+        if (!current) return current;
+        const video = current.videos.find((v) => v.id === videoId);
+        if (
+          !video ||
+          (video.videoWidth === videoWidth && video.videoHeight === videoHeight)
+        ) {
+          return current;
+        }
+        const next: Project = {
+          ...current,
+          updatedAt: new Date().toISOString(),
+          videos: current.videos.map((v) =>
+            v.id === videoId ? { ...v, videoWidth, videoHeight } : v
+          ),
+        };
+        const all = loadProjects();
+        const idx = all.findIndex((p) => p.id === projectId);
+        if (idx >= 0) {
+          all[idx] = next;
+          persistProjects(all);
+        }
+        return next;
+      });
+    },
+    [projectId, videoId]
+  );
 
   const panelProject = useMemo((): Project | null => {
     if (!project) return null;
@@ -119,24 +163,34 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
     hasHydratedRef.current = false;
     (async () => {
       const projects = loadProjects();
-      const project = projects.find((p) => p.id === projectId);
-      const video = project?.videos.find((v) => v.id === videoId);
-      if (!project || !video) return;
-      const blob = await getVideoBlob(projectId, videoId);
-      if (cancelled || !blob) return;
-      const url = URL.createObjectURL(blob);
-      setVideoUrl(url);
-      setProject({ ...project });
+      const loaded = projects.find((p) => p.id === projectId);
+      const video = loaded?.videos.find((v) => v.id === videoId);
+      if (!loaded || !video) {
+        if (loaded) setProject({ ...loaded });
+        return;
+      }
+      setProject({ ...loaded });
       setEvents(video.haptics.map(normalizeHapticPattern));
       setDuration(video.durationSec);
       hasHydratedRef.current = true;
+      const blob = await getVideoBlob(projectId, videoId);
+      if (cancelled) return;
+      if (!blob) return;
+      setVideoUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return URL.createObjectURL(blob);
+      });
     })();
     return () => {
       cancelled = true;
+    };
+  }, [projectId, videoId]);
+
+  useEffect(() => {
+    return () => {
       if (videoUrl) URL.revokeObjectURL(videoUrl);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectId, videoId]);
+  }, [videoUrl]);
 
   useEffect(() => {
     if (!hasHydratedRef.current) return;
@@ -145,14 +199,28 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
   }, [events, duration, persistHaptics]);
 
   useEffect(() => {
-    const el = videoColumnRef.current;
-    if (!el) return;
-    const sync = () => setVideoColumnHeight(el.getBoundingClientRect().height);
+    const column = videoColumnRef.current;
+    if (!column) return;
+    const frameOf = () =>
+      column.querySelector(".video-frame--embedded") as HTMLElement | null;
+    const sync = () => {
+      const frameEl = frameOf();
+      const h = Math.round((frameEl ?? column).getBoundingClientRect().height);
+      if (h > 0) setVideoColumnHeight(h);
+    };
     sync();
     const ro = new ResizeObserver(sync);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [videoUrl, duration, events.length]);
+    ro.observe(column);
+    const frameEl = frameOf();
+    if (frameEl) ro.observe(frameEl);
+    const raf = requestAnimationFrame(sync);
+    window.addEventListener("resize", sync);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", sync);
+      ro.disconnect();
+    };
+  }, [project, videoUrl, duration, events.length]);
 
   const runDeferredSave = useCallback(() => {
     const active = document.activeElement;
@@ -220,17 +288,20 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
       const detected = await detectKeyMoments(video, duration, DEFAULT_DETECTION, (p) =>
         setAnalyzeProgress(p.progress)
       );
-      const numbered = [...detected]
-        .sort((a, b) => a.timeSec - b.timeSec)
-        .map((e, i) =>
-          normalizeHapticPattern({
-            ...e,
-            sequence: i + 1,
-            label: `Haptic ${i + 1}`,
-          })
-        );
-      setEvents(numbered);
-      if (numbered[0]) setSelectedId(numbered[0].id);
+      const existing = eventsRef.current;
+      const dedupToleranceSec = 0.045;
+      const newOnes = detected
+        .filter(
+          (d) =>
+            !existing.some((e) => Math.abs(e.timeSec - d.timeSec) < dedupToleranceSec)
+        )
+        .map((e) => normalizeHapticPattern(e));
+      const merged = reassignHapticSequences([...existing, ...newOnes]);
+      setEvents(merged);
+      if (newOnes.length > 0) {
+        const firstNew = [...newOnes].sort((a, b) => a.timeSec - b.timeSec)[0];
+        setSelectedId(firstNew.id);
+      }
       video.currentTime = t0;
     } finally {
       setAnalyzing(false);
@@ -366,17 +437,19 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
   const runExport = async () => {
     if (exporting || analyzing) return;
     const main = videoRef.current;
-    if (main) main.pause();
+    const mainWasPaused = main?.paused ?? true;
+    const mainWasMuted = main?.muted ?? false;
+    if (main) {
+      main.pause();
+      main.muted = true;
+    }
     setExporting(true);
     setExportProgress(0);
     try {
       const blob = await getVideoBlob(projectId, videoId);
       if (!blob) throw new Error("Video missing from storage.");
-      const out = await exportVideoWithHapticOverlays(
-        blob,
-        events,
-        eventNumbers,
-        (p) => setExportProgress(p.progress)
+      const out = await exportVideoWithHapticOverlays(blob, events, (p) =>
+        setExportProgress(p.progress)
       );
       downloadBlob(out, safeExportFilename(projectName));
     } catch (e) {
@@ -385,10 +458,60 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
         e instanceof Error ? e.message : "Export failed. Try Chrome or Edge desktop."
       );
     } finally {
+      if (main) {
+        main.muted = mainWasMuted;
+        if (!mainWasPaused) void main.play();
+      }
       setExporting(false);
       setExportProgress(0);
     }
   };
+
+  const handleAttachVideo = useCallback(
+    async (file: File) => {
+      try {
+        const { thumbnailDataUrl, durationSec, videoWidth, videoHeight } =
+          await captureVideoThumbnail(file);
+        await saveVideoBlob(projectId, videoId, file);
+        setVideoUrl((prev) => {
+          if (prev) URL.revokeObjectURL(prev);
+          return URL.createObjectURL(file);
+        });
+        setDuration(durationSec);
+        setProject((current) => {
+          if (!current) return current;
+          const next: Project = {
+            ...current,
+            updatedAt: new Date().toISOString(),
+            videos: current.videos.map((v) =>
+              v.id === videoId
+                ? {
+                    ...v,
+                    fileName: file.name,
+                    durationSec,
+                    thumbnailDataUrl,
+                    videoWidth,
+                    videoHeight,
+                  }
+                : v
+            ),
+          };
+          const all = loadProjects();
+          const idx = all.findIndex((p) => p.id === projectId);
+          if (idx >= 0) {
+            all[idx] = next;
+            persistProjects(all);
+          }
+          return next;
+        });
+        hasHydratedRef.current = true;
+      } catch (e) {
+        console.error(e);
+        window.alert(e instanceof Error ? e.message : "Could not load video.");
+      }
+    },
+    [projectId, videoId]
+  );
 
   const addManualAtPlayhead = async () => {
     await resumeAudio();
@@ -407,7 +530,7 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
       <AppHeader
         onBack={handleBack}
         backLabel="Home"
-        title={projectName || "Untitled project"}
+        title={projectName}
       />
 
       <div className="editor-media-column">
@@ -423,7 +546,9 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
         <VideoStage
         videoRef={videoRef}
         videoUrl={videoUrl}
-        title={projectName || "Untitled project"}
+        storedFrameAspect={storedFrameAspect}
+        onVideoDimensions={persistVideoDimensions}
+        title={projectName}
         showStageTitle={false}
         duration={duration}
         currentTime={currentTime}
@@ -453,14 +578,19 @@ export function EditorWorkspace({ projectId, videoId, onBack }: Props) {
           setSelectedId(id);
         }}
         eventNumbers={eventNumbers}
-        emptySlot={<p className="meet-muted">Video missing from storage.</p>}
+        emptySlot={
+          <VideoDropZone
+            variant="editor"
+            hasVideo={false}
+            onFile={(f) => void handleAttachVideo(f)}
+          />
+        }
         playerControls={
           <PlaybackDock
             layout="player"
             isPlaying={isPlaying}
             hasVideo={!!videoUrl}
             currentLabel={`${formatTime(currentTime)} / ${formatTime(duration)}`}
-            projectTitle={projectName || "Untitled project"}
             onTogglePlay={() => void togglePlay()}
             onSkipToPreviousHaptic={events.length > 0 ? skipToPreviousHaptic : undefined}
             onSkipToNextHaptic={events.length > 0 ? skipToNextHaptic : undefined}

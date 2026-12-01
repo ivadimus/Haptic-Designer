@@ -302,26 +302,45 @@ export function getActiveHapticAtTime(
   return null;
 }
 
-export function formatHapticOverlayTime(sec: number): string {
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  return `${m}:${s.toString().padStart(2, "0")}`;
+/** Style label shown in the compact haptic row (e.g. Impact Rigid). */
+export function formatHapticOverlayName(ev: HapticEvent): string {
+  if (ev.category === "impact") {
+    return `Impact ${IMPACT_META[ev.impactStyle].title}`;
+  }
+  return eventDisplayName(ev);
 }
 
-export function formatHapticOverlayLines(
-  ev: HapticEvent,
-  hapticNumber: number
-): string[] {
-  const impactLine =
-    ev.category === "impact"
-      ? `Impact ${IMPACT_META[ev.impactStyle].title}`
-      : eventDisplayName(ev);
-  const phases = resolvePatternPhases(normalizeHapticPattern(ev));
+export function formatHapticOverlayTimeSec(sec: number): string {
+  const rounded = Math.round(sec * 1000) / 1000;
+  const text = Number.isInteger(rounded)
+    ? String(rounded)
+    : rounded.toFixed(3).replace(/\.?0+$/, "");
+  return `${text} s`;
+}
+
+/** Repeat/Delay pairs for export burn-in, matching editor visible phases. */
+export function formatHapticOverlayRepeatDelay(ev: HapticEvent): string {
+  const normalized = normalizeHapticPattern(ev);
+  const visibleCount = countVisiblePatternPhases(normalized);
+  const phases = resolvePatternPhases(normalized).slice(0, visibleCount);
+  if (phases.length === 1) {
+    const p = phases[0]!;
+    return `Repeat: ${p.pulseCount}, Delay: ${p.delayMs}`;
+  }
+  const parts: string[] = [];
+  for (let i = 0; i < phases.length; i++) {
+    const p = phases[i]!;
+    const idx = i + 1;
+    parts.push(`Repeat${idx}: ${p.pulseCount}`, `Delay${idx}: ${p.delayMs}`);
+  }
+  return parts.join(", ");
+}
+
+export function formatHapticOverlayLines(ev: HapticEvent): string[] {
   return [
-    `Haptic ${hapticNumber}`,
-    impactLine,
-    `At ${formatHapticOverlayTime(ev.timeSec)}`,
-    `Pattern ${formatPatternPhasesSummary(phases)}`,
+    formatHapticOverlayName(ev),
+    `Time Code: ${formatHapticOverlayTimeSec(ev.timeSec)}`,
+    formatHapticOverlayRepeatDelay(ev),
   ];
 }
 

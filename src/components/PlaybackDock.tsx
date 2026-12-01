@@ -14,7 +14,6 @@ type Props = {
   detectLabel?: string;
   exporting?: boolean;
   layout?: "inline" | "rail" | "bar" | "player";
-  projectTitle?: string;
   rightSlot?: React.ReactNode;
   onSkipToPreviousHaptic?: () => void;
   onSkipToNextHaptic?: () => void;
@@ -36,7 +35,6 @@ export function PlaybackDock({
   detectLabel = "Detect",
   exporting = false,
   layout = "inline",
-  projectTitle,
   rightSlot,
   onSkipToPreviousHaptic,
   onSkipToNextHaptic,
@@ -108,11 +106,6 @@ export function PlaybackDock({
           {currentLabel ? (
             <span className="video-chrome-time" aria-live="polite">
               {currentLabel}
-            </span>
-          ) : null}
-          {projectTitle ? (
-            <span className="video-chrome-project" title={projectTitle}>
-              {projectTitle}
             </span>
           ) : null}
         </div>

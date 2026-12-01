@@ -1,3 +1,4 @@
+import { playHapticPreview } from "./hapticAudio";
 import {
   formatHapticOverlayLines,
   getActiveHapticAtTime,
@@ -55,7 +56,8 @@ function drawOverlayLabel(
   const boxW = maxText + pad * 2.2;
   const boxH = pad * 2 + (lines.length - 1) * lineGap + titleSize;
   const x = (width - boxW) / 2;
-  const y = (height - boxH) / 2;
+  const marginY = Math.max(12, Math.round(height * 0.04)) * scale;
+  const y = height - boxH - marginY;
 
   roundRectPath(ctx, x, y, boxW, boxH, Math.min(18, pad * 1.2) * scale);
   ctx.fillStyle = "rgba(24, 25, 29, 0.9)";
@@ -76,11 +78,20 @@ function drawOverlayLabel(
 
 function buildRecordingStream(
   canvas: HTMLCanvasElement,
-  video: HTMLVideoElement
+  video: HTMLVideoElement,
+  mixedAudioStream?: MediaStream
 ): { stream: MediaStream; requestCanvasFrame: () => void } {
   const canvasStream = canvas.captureStream(0);
   const canvasTrack = canvasStream.getVideoTracks()[0] as CanvasCaptureTrack;
   const requestCanvasFrame = () => canvasTrack.requestFrame?.();
+
+  const mixedTracks = mixedAudioStream?.getAudioTracks() ?? [];
+  if (mixedTracks.length > 0) {
+    return {
+      stream: new MediaStream([...canvasStream.getVideoTracks(), ...mixedTracks]),
+      requestCanvasFrame,
+    };
+  }
 
   const v = video as VideoWithCapture;
   const captured = v.captureStream?.() ?? v.mozCaptureStream?.();
@@ -94,6 +105,47 @@ function buildRecordingStream(
     }
   }
   return { stream: canvasStream, requestCanvasFrame };
+}
+
+type ExportAudioMix = {
+  mixedStream: MediaStream;
+  scheduleHapticSounds: () => void;
+  dispose: () => void;
+};
+
+/** Routes video + scheduled haptic preview clicks into one MediaStream (no speakers). */
+function createExportAudioMix(
+  video: HTMLVideoElement,
+  events: HapticEvent[]
+): ExportAudioMix {
+  const ctx = new AudioContext();
+  const dest = ctx.createMediaStreamDestination();
+
+  const videoSource = ctx.createMediaElementSource(video);
+  const videoGain = ctx.createGain();
+  videoGain.gain.value = 1;
+  videoSource.connect(videoGain);
+  videoGain.connect(dest);
+
+  let scheduled = false;
+  const scheduleHapticSounds = () => {
+    if (scheduled) return;
+    scheduled = true;
+    void ctx.resume().then(() => {
+      const anchor = ctx.currentTime + 0.06;
+      for (const ev of events) {
+        playHapticPreview(ev, anchor + ev.timeSec, dest, ctx);
+      }
+    });
+  };
+
+  return {
+    mixedStream: dest.stream,
+    scheduleHapticSounds,
+    dispose: () => {
+      void ctx.close();
+    },
+  };
 }
 
 function pickRecorderMime(): string {
@@ -137,7 +189,6 @@ export type ExportProgress = {
 export async function exportVideoWithHapticOverlays(
   videoBlob: Blob,
   events: HapticEvent[],
-  eventNumbers: Map<string, number>,
   onProgress?: (p: ExportProgress) => void
 ): Promise<Blob> {
   if (typeof MediaRecorder === "undefined") {
@@ -152,6 +203,8 @@ export async function exportVideoWithHapticOverlays(
   video.src = url;
   video.playsInline = true;
   video.crossOrigin = "anonymous";
+  // Silence speakers only — muted would omit audio from captureStream().
+  video.volume = 0;
 
   await new Promise<void>((resolve, reject) => {
     video.onloadedmetadata = () => resolve();
@@ -176,7 +229,12 @@ export async function exportVideoWithHapticOverlays(
   }
 
   const mimeType = pickRecorderMime();
-  const { stream, requestCanvasFrame } = buildRecordingStream(canvas, video);
+  const audioMix = createExportAudioMix(video, normalized);
+  const { stream, requestCanvasFrame } = buildRecordingStream(
+    canvas,
+    video,
+    audioMix.mixedStream
+  );
   const recorder = new MediaRecorder(stream, {
     mimeType,
     videoBitsPerSecond: 8_000_000,
@@ -191,8 +249,7 @@ export async function exportVideoWithHapticOverlays(
     ctx.drawImage(video, 0, 0, width, height);
     const active = getActiveHapticAtTime(video.currentTime, normalized);
     if (active) {
-      const n = eventNumbers.get(active.id) ?? 1;
-      drawOverlayLabel(ctx, width, height, formatHapticOverlayLines(active, n));
+      drawOverlayLabel(ctx, width, height, formatHapticOverlayLines(active));
     }
     requestCanvasFrame();
   };
@@ -206,6 +263,7 @@ export async function exportVideoWithHapticOverlays(
       video.ontimeupdate = null;
       URL.revokeObjectURL(url);
       stream.getTracks().forEach((t) => t.stop());
+      audioMix.dispose();
     };
 
     const stopRecording = () => {
@@ -268,6 +326,7 @@ export async function exportVideoWithHapticOverlays(
     void video
       .play()
       .then(() => {
+        audioMix.scheduleHapticSounds();
         schedulePaint();
       })
       .catch((err) => {

@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import { useState, type CSSProperties, type RefObject } from "react";
 import { Timeline } from "./Timeline";
 import type { HapticEvent } from "../types/haptic";
 
@@ -23,6 +23,9 @@ type Props = {
   playerControls?: React.ReactNode;
   isPlaying?: boolean;
   stoppedAtHapticId?: string | null;
+  /** Persisted or pre-measured aspect — used before blob/metadata (e.g. missing video). */
+  storedFrameAspect?: string | null;
+  onVideoDimensions?: (width: number, height: number) => void;
 };
 
 export function VideoStage({
@@ -46,7 +49,17 @@ export function VideoStage({
   playerControls,
   isPlaying = false,
   stoppedAtHapticId = null,
+  storedFrameAspect = null,
+  onVideoDimensions,
 }: Props) {
+  const [videoAspect, setVideoAspect] = useState<string | null>(null);
+
+  const frameAspectCss = videoAspect ?? storedFrameAspect ?? "16 / 9";
+
+  const frameStyle = {
+    ["--editor-video-aspect"]: frameAspectCss,
+  } as CSSProperties;
+
   return (
     <section className="video-stage glass-panel">
       {showStageTitle && (
@@ -56,43 +69,34 @@ export function VideoStage({
       )}
 
       <div className="stage-body">
-        {videoUrl ? (
-          <div className="video-frame video-frame--embedded">
-            {overlayTopRight ? (
-              <div className="video-frame-overlay-top">{overlayTopRight}</div>
-            ) : null}
+        <div className="video-frame video-frame--embedded" style={frameStyle}>
+          {overlayTopRight ? (
+            <div className="video-frame-overlay-top">{overlayTopRight}</div>
+          ) : null}
+          {videoUrl ? (
             <video
               ref={videoRef}
               className="video"
               src={videoUrl}
               playsInline
-              onLoadedMetadata={(e) => onLoadedMetadata(e.currentTarget.duration)}
+              onLoadedMetadata={(e) => {
+                const el = e.currentTarget;
+                onLoadedMetadata(el.duration);
+                if (el.videoWidth > 0 && el.videoHeight > 0) {
+                  const next = `${el.videoWidth} / ${el.videoHeight}`;
+                  setVideoAspect(next);
+                  onVideoDimensions?.(el.videoWidth, el.videoHeight);
+                }
+              }}
               onTimeUpdate={onTimeUpdate}
               onSeeked={onSeeked}
             />
-            {playerControls ? (
-              <div className="video-chrome-bottom" aria-label="Player controls">
-                <section className="video-chrome-scrub glass-scrub" aria-label="Timeline">
-                  <Timeline
-                    duration={duration}
-                    currentTime={currentTime}
-                    events={events}
-                    selectedId={selectedId}
-                    onSelect={onSelect}
-                    onSeek={onSeek}
-                    onMoveEvent={onMoveEvent}
-                    eventNumbers={eventNumbers}
-                    overlay
-                    showLabels={false}
-                    markerStyle="tick"
-                    isPlaying={isPlaying}
-                    stoppedAtHapticId={stoppedAtHapticId}
-                  />
-                </section>
-                <div className="video-chrome-controls">{playerControls}</div>
-              </div>
-            ) : (
-              <section className="video-scrub glass-scrub" aria-label="Timeline">
+          ) : (
+            <div className="stage-empty">{emptySlot}</div>
+          )}
+          {playerControls ? (
+            <div className="video-chrome-bottom" aria-label="Player controls">
+              <section className="video-chrome-scrub glass-scrub" aria-label="Timeline">
                 <Timeline
                   duration={duration}
                   currentTime={currentTime}
@@ -103,13 +107,16 @@ export function VideoStage({
                   onMoveEvent={onMoveEvent}
                   eventNumbers={eventNumbers}
                   overlay
+                  showLabels={false}
+                  markerStyle="tick"
+                  isPlaying={isPlaying}
+                  stoppedAtHapticId={stoppedAtHapticId}
                 />
               </section>
-            )}
-          </div>
-        ) : (
-          <div className="stage-empty">{emptySlot}</div>
-        )}
+              <div className="video-chrome-controls">{playerControls}</div>
+            </div>
+          ) : null}
+        </div>
       </div>
     </section>
   );

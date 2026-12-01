@@ -35,12 +35,13 @@ function scheduleClick(
   duration: number,
   peak: number,
   noiseMix: number,
-  wave: OscillatorType
+  wave: OscillatorType,
+  destination: AudioNode
 ): void {
   const master = ctx.createGain();
   master.gain.setValueAtTime(peak, start);
   master.gain.linearRampToValueAtTime(0, start + duration);
-  master.connect(ctx.destination);
+  master.connect(destination);
 
   const osc = ctx.createOscillator();
   const oscGain = ctx.createGain();
@@ -80,7 +81,7 @@ export function playImpactStylePreview(style: ImpactStyle, intensity = 0.8): voi
   const p = IMPACT_SOUND[style];
   const start = ctx.currentTime + 0.01;
   const peak = Math.max(0.35, Math.min(1, intensity));
-  scheduleClick(ctx, start, p.toneHz, p.dur, peak, p.noise, p.wave);
+  scheduleClick(ctx, start, p.toneHz, p.dur, peak, p.noise, p.wave, ctx.destination);
 }
 
 function toneForEvent(event: HapticEvent): {
@@ -109,8 +110,14 @@ function toneForEvent(event: HapticEvent): {
   return { toneHz: 175, dur: 0.02, noise: 0.3, wave: "sine" };
 }
 
-export function playHapticPreview(event: HapticEvent, when?: number): void {
-  const ctx = getCtx();
+export function playHapticPreview(
+  event: HapticEvent,
+  when?: number,
+  destination?: AudioNode,
+  ctxOverride?: AudioContext
+): void {
+  const ctx = ctxOverride ?? getCtx();
+  const dest = destination ?? ctx.destination;
   const normalized = normalizeHapticPattern(event);
   const { toneHz, dur, noise, wave } = toneForEvent(normalized);
   const basePeak = Math.max(0.25, (normalized.intensity / 100) * 0.9);
@@ -131,7 +138,7 @@ export function playHapticPreview(event: HapticEvent, when?: number): void {
       : basePeak;
 
     for (let i = 0; i < phase.pulseCount; i++) {
-      scheduleClick(ctx, t, toneHz, dur, peakPerPulse, noise, wave);
+      scheduleClick(ctx, t, toneHz, dur, peakPerPulse, noise, wave, dest);
       if (i < phase.pulseCount - 1 && phase.delayMs > 0) {
         t += phase.delayMs / 1000;
       }

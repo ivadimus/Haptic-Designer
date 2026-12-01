@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { ImpactStyleDropdown } from "./ImpactStyleDropdown";
-import { IconMinus, IconPlus, IconTrash } from "./icons";
+import { IconMinus, IconPlay, IconPlus, IconTrash } from "./icons";
 import { playHapticPreview, resumeAudio } from "../lib/hapticAudio";
 import {
   clampDelayMs,
@@ -152,6 +152,11 @@ export function CompactHapticEditor({
             <span className="compact-haptic-title" aria-label={`Haptic ${hapticNumber}`}>
               {hapticNumber}
             </span>
+            <span
+              className="compact-haptic-identity-divider"
+              role="presentation"
+              aria-hidden
+            />
             <div className="compact-inline-field compact-inline-field--impact">
               <ImpactStyleDropdown
                 value={impactStyle}
@@ -161,103 +166,135 @@ export function CompactHapticEditor({
             </div>
           </div>
 
+          <span
+            className="compact-haptic-control-divider"
+            role="presentation"
+            aria-hidden
+          />
+
           <div className="compact-phases-cluster">
             {Array.from({ length: visiblePhaseCount }, (_, phaseIndex) => (
-            <div key={phaseIndex} className="compact-phase-pair">
-              <label
-                className="compact-inline-field compact-inline-field--repeats"
-                onPointerDown={stopBubble}
-              >
-                <span className="compact-impact-label">Repeat</span>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  className={`compact-num${numFilledClass(drafts.repeats[phaseIndex])}`}
-                  value={drafts.repeats[phaseIndex] ?? (phaseIndex === 0 ? "1" : "0")}
-                  aria-label={`Repeats phase ${phaseIndex + 1}, ${HAPTIC_PULSE_COUNT_MIN} to ${HAPTIC_PULSE_COUNT_MAX}`}
-                  onChange={(e) => {
-                    const v = digitsOnly(e.target.value);
-                    setDrafts((d) => {
-                      const repeats = [...d.repeats];
-                      repeats[phaseIndex] = v;
-                      return { ...d, repeats };
-                    });
-                  }}
-                  onBlur={() =>
-                    commitRepeats(
-                      phaseIndex,
-                      drafts.repeats[phaseIndex] ?? (phaseIndex === 0 ? "1" : "0")
-                    )
-                  }
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") e.currentTarget.blur();
-                  }}
-                />
-              </label>
+              <Fragment key={phaseIndex}>
+                {phaseIndex > 0 ? (
+                  <span
+                    className="compact-haptic-control-divider"
+                    role="presentation"
+                    aria-hidden
+                  />
+                ) : null}
+                <div className="compact-phase-pair">
+                  <label
+                    className="compact-inline-field compact-inline-field--repeats"
+                    onPointerDown={stopBubble}
+                  >
+                    <span className="compact-impact-label">Repeat</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      className={`compact-num${numFilledClass(drafts.repeats[phaseIndex])}`}
+                      value={drafts.repeats[phaseIndex] ?? (phaseIndex === 0 ? "1" : "0")}
+                      aria-label={`Repeats phase ${phaseIndex + 1}, ${HAPTIC_PULSE_COUNT_MIN} to ${HAPTIC_PULSE_COUNT_MAX}`}
+                      onChange={(e) => {
+                        const v = digitsOnly(e.target.value);
+                        setDrafts((d) => {
+                          const repeats = [...d.repeats];
+                          repeats[phaseIndex] = v;
+                          return { ...d, repeats };
+                        });
+                      }}
+                      onBlur={() =>
+                        commitRepeats(
+                          phaseIndex,
+                          drafts.repeats[phaseIndex] ?? (phaseIndex === 0 ? "1" : "0")
+                        )
+                      }
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") e.currentTarget.blur();
+                      }}
+                    />
+                  </label>
 
-              <label
-                className="compact-inline-field compact-inline-field--delay"
-                onPointerDown={stopBubble}
-              >
-                <span className="compact-impact-label">Delay</span>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  className={`compact-num${numFilledClass(drafts.delays[phaseIndex])}`}
-                  value={drafts.delays[phaseIndex] ?? "0"}
-                  aria-label={`Delay phase ${phaseIndex + 1} in milliseconds, ${HAPTIC_DELAY_MS_MIN} to ${HAPTIC_DELAY_MS_MAX}`}
-                  onChange={(e) => {
-                    const v = digitsOnly(e.target.value);
-                    setDrafts((d) => {
-                      const delays = [...d.delays];
-                      delays[phaseIndex] = v;
-                      return { ...d, delays };
-                    });
-                  }}
-                  onBlur={() =>
-                    commitDelay(phaseIndex, drafts.delays[phaseIndex] ?? "0")
-                  }
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") e.currentTarget.blur();
-                  }}
-                />
-              </label>
-            </div>
+                  <span
+                    className="compact-haptic-control-divider"
+                    role="presentation"
+                    aria-hidden
+                  />
+
+                  <label
+                    className="compact-inline-field compact-inline-field--delay"
+                    onPointerDown={stopBubble}
+                  >
+                    <span className="compact-impact-label">Delay</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      className={`compact-num${numFilledClass(drafts.delays[phaseIndex])}`}
+                      value={drafts.delays[phaseIndex] ?? "0"}
+                      aria-label={`Delay phase ${phaseIndex + 1} in milliseconds, ${HAPTIC_DELAY_MS_MIN} to ${HAPTIC_DELAY_MS_MAX}`}
+                      onChange={(e) => {
+                        const v = digitsOnly(e.target.value);
+                        setDrafts((d) => {
+                          const delays = [...d.delays];
+                          delays[phaseIndex] = v;
+                          return { ...d, delays };
+                        });
+                      }}
+                      onBlur={() =>
+                        commitDelay(phaseIndex, drafts.delays[phaseIndex] ?? "0")
+                      }
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") e.currentTarget.blur();
+                      }}
+                    />
+                  </label>
+                </div>
+              </Fragment>
             ))}
-            {visiblePhaseCount > 1 ? (
-              <button
-                type="button"
-                className="compact-haptic-remove-step"
-                onPointerDown={stopBubble}
-                onClick={removeLastPatternStep}
-                aria-label="Remove last repeat and delay step"
-                title="Remove step"
-              >
-                <IconMinus className="compact-haptic-remove-step-icon" />
-              </button>
-            ) : null}
-            {visiblePhaseCount < HAPTIC_PATTERN_PHASE_COUNT ? (
-              <button
-                type="button"
-                className="compact-haptic-add-step"
-                onPointerDown={stopBubble}
-                onClick={addPatternStep}
-                aria-label="Add repeat and delay step"
-                title="Add step"
-              >
-                <IconPlus className="compact-haptic-add-step-icon" />
-              </button>
+            {visiblePhaseCount <= HAPTIC_PATTERN_PHASE_COUNT ? (
+              <>
+                <span
+                  className="compact-haptic-control-divider"
+                  role="presentation"
+                  aria-hidden
+                />
+                {visiblePhaseCount > 1 ? (
+                  <button
+                    type="button"
+                    className="compact-haptic-remove-step"
+                    onPointerDown={stopBubble}
+                    onClick={removeLastPatternStep}
+                    aria-label="Remove last repeat and delay step"
+                    title="Remove step"
+                  >
+                    <IconMinus className="compact-haptic-remove-step-icon" />
+                  </button>
+                ) : null}
+                {visiblePhaseCount < HAPTIC_PATTERN_PHASE_COUNT ? (
+                  <button
+                    type="button"
+                    className="compact-haptic-add-step"
+                    onPointerDown={stopBubble}
+                    onClick={addPatternStep}
+                    aria-label="Add repeat and delay step"
+                    title="Add step"
+                  >
+                    <IconPlus className="compact-haptic-add-step-icon" />
+                  </button>
+                ) : null}
+              </>
             ) : null}
           </div>
         </div>
         <div className="compact-haptic-endcap">
           <button
             type="button"
-            className="dock-text-btn compact-haptic-preview"
+            className="compact-haptic-preview"
             onPointerDown={stopBubble}
             onClick={() => previewPattern({ ...event, category: "impact" })}
+            aria-label={`Play Haptic ${hapticNumber} preview`}
+            title="Play preview"
           >
-            Preview
+            <IconPlay className="compact-haptic-preview-icon" />
           </button>
           <span className="compact-haptic-endcap-divider" role="presentation" aria-hidden />
           <button

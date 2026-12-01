@@ -73,7 +73,8 @@ export default function App() {
   };
 
   const handleNewProjectFile = async (file: File) => {
-    const { thumbnailDataUrl, durationSec } = await captureVideoThumbnail(file);
+    const { thumbnailDataUrl, durationSec, videoWidth, videoHeight } =
+      await captureVideoThumbnail(file);
     const reusingDraft =
       panelIsNew && !loadProjects().some((p) => p.id === panelProject.id);
     const base: Project = reusingDraft
@@ -100,6 +101,8 @@ export default function App() {
           durationSec,
           haptics: [],
           thumbnailDataUrl,
+          videoWidth,
+          videoHeight,
         },
       ],
     };

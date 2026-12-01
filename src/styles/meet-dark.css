@@ -648,17 +648,27 @@ body {
 }
 
 .detail-confirm-btn--danger {
-  background: #ef4444;
+  background: #b91d6a;
   color: #fff;
-  border: 1px solid #dc2626;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 14px;
   font-weight: 600;
   cursor: pointer;
+  box-shadow: 0 4px 14px rgba(185, 29, 106, 0.38);
+  transition:
+    background 0.15s ease,
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .detail-confirm-btn--danger:hover {
-  background: #dc2626;
-  border-color: #b91c1c;
+  background: #d6288a;
+  box-shadow: 0 6px 18px rgba(214, 40, 138, 0.45);
+}
+
+.detail-confirm-btn--danger:focus-visible {
+  outline: 2px solid #f472b6;
+  outline-offset: 2px;
 }
 
 .detail-delete-icon--placeholder {
@@ -878,10 +888,10 @@ body {
   cursor: pointer;
 }
 
-/* Video: ~min(58vh, 540px)×16/9 (often ~960px). Haptic row needs full editor width. */
+/* Video: intrinsic aspect, shared max height with detail panel. Haptic row needs full editor width. */
 .editor-media-column {
   /** Между видео и панелью */
-  --editor-section-gap: 1.25rem;
+  --editor-section-gap: 0.625rem;
   /** От верха секции haptic до первой строки; тот же зазор между hero и секцией */
   --editor-haptics-inset-top: 0.7rem;
   width: 100%;
@@ -896,8 +906,10 @@ body {
 }
 
 .editor-media-hero {
-  --editor-video-max-h: min(58vh, 540px);
-  --editor-project-detail-w: 290px;
+  /** 90% of former min(52.2vh, 486px) — proportional video + panel height */
+  --editor-video-max-h: min(46.98vh, 437.4px);
+  --editor-video-aspect: 16 / 9;
+  --editor-project-detail-min-w: 220px;
   --editor-chrome-toolbar-min-h: 2.25rem;
   --editor-chrome-bottom-pad: 0.42rem;
   flex-shrink: 0;
@@ -905,7 +917,7 @@ body {
   flex-direction: row;
   flex-wrap: nowrap;
   align-items: flex-start;
-  gap: var(--editor-section-gap, 1.25rem);
+  gap: var(--editor-section-gap, 0.625rem);
   width: 100%;
   padding-left: 1.25rem;
   padding-right: 1.25rem;
@@ -913,10 +925,12 @@ body {
 }
 
 .editor-media-hero > .project-detail.project-detail--editor {
-  flex: 0 0 var(--editor-project-detail-w, 290px);
-  width: var(--editor-project-detail-w, 290px);
-  min-width: 0;
-  max-width: min(var(--editor-project-detail-w, 290px), 100%);
+  --editor-detail-field-label-w: 4.6rem;
+  --editor-detail-field-row-gap: 0.4rem;
+  flex: 1 1 var(--editor-project-detail-min-w, 220px);
+  width: auto;
+  min-width: var(--editor-project-detail-min-w, 220px);
+  max-width: none;
   margin: 0;
   align-self: flex-start;
   min-height: 0;
@@ -965,13 +979,13 @@ body {
 .editor-media-hero > .project-detail.project-detail--editor .detail-field--row {
   flex-direction: row;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--editor-detail-field-row-gap, 0.4rem);
   margin-bottom: 0.38rem;
 }
 
 .editor-media-hero > .project-detail.project-detail--editor .detail-field--row .detail-field-label {
-  flex: 0 0 auto;
-  min-width: 4.6rem;
+  flex: 0 0 var(--editor-detail-field-label-w, 4.6rem);
+  min-width: var(--editor-detail-field-label-w, 4.6rem);
   font-size: inherit;
   color: var(--meet-muted);
   white-space: nowrap;
@@ -1039,6 +1053,9 @@ body {
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
+  width: 100%;
+  box-sizing: border-box;
+  padding-inline: 0;
 }
 
 .editor-media-hero > .project-detail.project-detail--editor .detail-actions {
@@ -1053,9 +1070,20 @@ body {
 .editor-media-hero > .project-detail.project-detail--editor .detail-footer--export {
   flex-shrink: 0;
   margin-top: auto;
-  padding-top: 0;
+  padding: 0;
   width: 100%;
   min-height: var(--editor-chrome-toolbar-min-h, 2.25rem);
+  display: grid;
+  grid-template-columns: var(--editor-detail-field-label-w, 4.6rem) minmax(0, 1fr);
+  column-gap: var(--editor-detail-field-row-gap, 0.4rem);
+  align-items: center;
+  box-sizing: border-box;
+}
+
+.editor-media-hero > .project-detail.project-detail--editor .detail-footer-export-track {
+  grid-column: 2;
+  width: 100%;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -1073,7 +1101,9 @@ body {
     width: 100%;
     flex: 1 1 auto;
     align-self: auto;
+    min-width: 0;
     max-width: 100%;
+    margin-left: 0;
     height: auto;
     max-height: none;
   }
@@ -1100,18 +1130,21 @@ body {
 }
 
 .editor-video-column {
-  flex: 1 1 auto;
-  width: fit-content;
-  max-width: min(100%, calc(var(--editor-video-max-h) * 16 / 9));
+  flex: 0 1 auto;
+  width: auto;
+  max-width: calc(
+    100% - var(--editor-project-detail-min-w, 220px) - var(--editor-section-gap, 0.625rem)
+  );
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 0;
+  align-items: flex-start;
   box-sizing: border-box;
 }
 
 .editor-video-column .video-stage {
-  width: fit-content;
+  width: auto;
   max-width: 100%;
   box-sizing: border-box;
 }
@@ -1176,28 +1209,113 @@ body {
 
 .editor-workspace .video-stage .stage-body {
   flex: 0 1 auto;
-  width: fit-content;
+  width: auto;
   max-width: 100%;
+  min-width: 0;
 }
 
 .editor-workspace .video-frame--embedded {
   position: relative;
-  flex: 0 1 auto;
-  display: block;
-  width: fit-content;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: auto;
   max-width: 100%;
+  height: auto;
+  max-height: var(--editor-video-max-h);
+  aspect-ratio: var(--editor-video-aspect, 16 / 9);
+  min-width: 0;
+  min-height: 0;
+  align-self: flex-start;
+  background: #000;
+  border-radius: var(--meet-radius-card);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+/* No in-flow <video> — only absolute overlays; fix height so aspect-ratio can resolve width */
+.editor-workspace .video-frame--embedded:not(:has(.video)) {
+  height: var(--editor-video-max-h);
+  width: auto;
+}
+
+.editor-workspace .video-frame--embedded .stage-empty {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.editor-workspace .video-frame--embedded .stage-empty > * {
+  pointer-events: auto;
+}
+
+.editor-workspace .video-frame--embedded .drop-zone--editor {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 1.25rem;
+  text-align: center;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  max-width: none;
+  width: auto;
+  height: auto;
+}
+
+.editor-workspace .video-frame--embedded .drop-zone--editor-lead {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.editor-workspace .video-frame--embedded .drop-zone--editor-hint {
+  margin: 0 0 0.35rem;
+  font-size: 0.68rem;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.5);
+  max-width: 16rem;
+}
+
+.editor-workspace .video-frame--embedded .drop-zone--editor-btn {
+  font-size: 0.64rem;
+  padding: 0.34rem 0.72rem;
+  cursor: pointer;
+}
+
+.editor-workspace .video-frame--embedded .drop-zone--editor-btn:hover {
+  filter: brightness(1.06);
 }
 
 .editor-workspace .video-frame--embedded .video {
-  width: auto;
-  height: auto;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
   display: block;
-  max-width: min(100%, calc(var(--editor-video-max-h) * 16 / 9));
-  max-height: var(--editor-video-max-h);
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
   vertical-align: top;
+  background: #000;
 }
 
 .editor-workspace .video-chrome-bottom {
+  --video-chrome-rail-inset: 0.2rem;
   position: absolute;
   left: 0;
   right: 0;
@@ -1222,7 +1340,7 @@ body {
 
 .editor-workspace .video-chrome-scrub {
   --timeline-rail-h: 7px;
-  padding: 0 0.2rem;
+  padding: 0 var(--video-chrome-rail-inset, 0.2rem);
 }
 
 .editor-workspace .video-chrome-scrub .timeline-wrap.overlay {
@@ -1357,6 +1475,8 @@ body {
   justify-content: stretch;
   width: 100%;
   min-height: var(--editor-chrome-toolbar-min-h, 2.25rem);
+  padding: 0 var(--video-chrome-rail-inset, 0.2rem);
+  box-sizing: border-box;
 }
 
 .editor-workspace .playback-dock--player,
@@ -1645,8 +1765,13 @@ body {
   /** Между цифрой Repeat и подписью Delay в compact-phase-pair — эталон для всей строки */
   --haptic-uniform-gap: 0.85rem;
   /** Номер haptic ↔ Impact — плотнее, чем между блоками строки */
-  --haptic-identity-gap: 0.22rem;
-  --haptic-number-inset: 0.25rem;
+  --haptic-identity-gap: 0.2rem;
+  /** Доп. зазор между номером и identity-разделителем (только слева у divider) */
+  --haptic-number-divider-extra: 0.6rem;
+  /** Play | divider | delete и divider | plus — один симметричный зазор */
+  --haptic-compact-divider-gap: calc(var(--haptic-uniform-gap) / 2 + 0.2rem);
+  /** Сдвиг номера влево (negative margin на identity); не margin-left у title — там был text-align:right */
+  --haptic-number-pull: 0.25rem;
   --haptic-dropdown-py: var(--haptic-control-py);
   --haptic-dropdown-px: 0.42rem;
   --haptic-impact-dropdown-w: 6.35rem;
@@ -1657,6 +1782,7 @@ body {
   --haptic-deep-pink-shadow-hover: rgba(214, 40, 138, 0.45);
   --haptic-pill-radius: 999px;
   --haptic-row-border: rgba(255, 255, 255, 0.35);
+  --haptic-control-divider-bg: rgba(255, 255, 255, 0.16);
   display: flex;
   flex-direction: column;
   gap: 0.42rem;
@@ -1751,7 +1877,7 @@ body {
   flex: 1;
   flex-wrap: nowrap;
   align-items: center;
-  gap: var(--haptic-uniform-gap);
+  gap: 0;
   min-width: 0;
   overflow: visible;
 }
@@ -1759,24 +1885,38 @@ body {
 .editor-haptic-stack .compact-haptic-identity {
   display: flex;
   flex-shrink: 0;
+  align-self: stretch;
   align-items: center;
-  gap: var(--haptic-identity-gap);
+  gap: 0;
+  margin-left: calc(-1 * var(--haptic-number-pull));
+}
+
+.editor-haptic-stack .compact-haptic-identity-divider {
+  display: block;
+  width: 1px;
+  flex-shrink: 0;
+  align-self: stretch;
+  margin-top: -0.2rem;
+  margin-bottom: -0.2rem;
+  margin-right: calc(var(--haptic-identity-gap) / 2);
+  margin-left: calc(var(--haptic-identity-gap) / 2 + var(--haptic-number-divider-extra));
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .editor-haptic-stack .compact-haptic-title {
   flex-shrink: 0;
   text-align: right;
   margin: 0;
-  margin-left: var(--haptic-number-inset);
-  min-width: 1.15rem;
+  min-width: 1.05rem;
   font-variant-numeric: proportional-nums;
   font-feature-settings: "tnum" off;
+  transform: translateX(0.05rem);
 }
 
 .editor-haptic-stack .compact-inline-field--impact {
   flex-shrink: 0;
   margin: 0;
-  margin-left: -0.12rem;
+  margin-left: 0;
   width: var(--haptic-impact-dropdown-w);
   min-width: var(--haptic-impact-dropdown-w);
   max-width: var(--haptic-impact-dropdown-w);
@@ -1817,7 +1957,7 @@ body {
   align-items: center;
   flex-wrap: nowrap;
   flex-shrink: 0;
-  gap: var(--haptic-uniform-gap);
+  gap: 0;
   min-width: 0;
 }
 
@@ -1825,12 +1965,12 @@ body {
   display: flex;
   align-items: center;
   flex-shrink: 0;
-  gap: var(--haptic-uniform-gap);
+  gap: var(--haptic-compact-divider-gap);
   margin-left: auto;
   padding-left: 0;
 }
 
-.editor-haptic-stack .dock-text-btn.compact-haptic-preview {
+.editor-haptic-stack .compact-haptic-preview {
   flex-shrink: 0;
   margin: 0;
 }
@@ -1853,7 +1993,7 @@ body {
   display: flex;
   align-items: center;
   flex-shrink: 0;
-  gap: var(--haptic-uniform-gap);
+  gap: 0;
   width: var(--haptic-phase-pair-w);
   min-width: var(--haptic-phase-pair-w);
   max-width: var(--haptic-phase-pair-w);
@@ -1883,14 +2023,23 @@ body {
   min-width: 0;
 }
 
+.editor-haptic-stack .compact-haptic-control-divider,
 .editor-haptic-stack .compact-haptic-endcap-divider {
   display: block;
   width: 1px;
   align-self: stretch;
   min-height: var(--haptic-control-h);
-  margin: 0;
-  background: rgba(255, 255, 255, 0.16);
+  margin: 0 calc(var(--haptic-uniform-gap) / 2);
+  background: var(--haptic-control-divider-bg);
   flex-shrink: 0;
+}
+
+.editor-haptic-stack .compact-phases-cluster > .compact-haptic-control-divider:last-of-type {
+  margin-right: var(--haptic-compact-divider-gap);
+}
+
+.editor-haptic-stack .compact-haptic-endcap-divider {
+  margin: 0;
 }
 
 .editor-workspace .editor-haptic-stack .compact-haptic--selected:not(.compact-haptic--stopped) {
@@ -2250,6 +2399,10 @@ body {
   box-shadow: 0 2px 10px var(--haptic-deep-pink-shadow);
 }
 
+.editor-haptic-stack .compact-haptic-remove-step + .compact-haptic-add-step {
+  margin-left: var(--haptic-compact-divider-gap);
+}
+
 .editor-haptic-stack .compact-haptic-add-step-icon,
 .editor-haptic-stack .compact-haptic-remove-step-icon {
   display: block;
@@ -2281,26 +2434,48 @@ body {
   outline-offset: 2px;
 }
 
-.editor-workspace .editor-haptic-stack .dock-text-btn.compact-haptic-preview {
-  background: #ffffff;
-  color: #141416;
-  border: 1px solid rgba(255, 255, 255, 0.92);
-  font-weight: 600;
-  font-size: var(--haptic-control-font);
-  line-height: var(--haptic-control-line);
-  padding: var(--haptic-control-py) 0.72rem;
-  border-radius: var(--haptic-pill-radius);
-  min-height: var(--haptic-control-h);
+.editor-haptic-stack .compact-haptic-preview {
+  display: grid;
+  place-items: center;
   box-sizing: border-box;
+  width: var(--haptic-control-h);
+  height: var(--haptic-control-h);
+  min-width: var(--haptic-control-h);
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  background: var(--meet-accent);
+  color: #062f2c;
+  box-shadow: 0 2px 10px rgba(20, 216, 200, 0.35);
+  transition:
+    filter 0.15s ease,
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
-.editor-workspace .editor-haptic-stack .dock-text-btn.compact-haptic-preview:not(:disabled):hover {
-  background: #f0f0f1;
-  filter: none;
+.editor-haptic-stack .compact-haptic-preview-icon {
+  display: block;
+  width: 0.92rem;
+  height: 0.92rem;
 }
 
-.editor-workspace .editor-haptic-stack .dock-text-btn.compact-haptic-preview:disabled {
+.editor-workspace .editor-haptic-stack .compact-haptic-preview:not(:disabled):hover {
+  filter: brightness(1.06);
+}
+
+.editor-workspace .editor-haptic-stack .compact-haptic-preview:active {
+  transform: scale(0.98);
+}
+
+.editor-workspace .editor-haptic-stack .compact-haptic-preview:focus-visible {
+  outline: 2px solid rgba(20, 216, 200, 0.85);
+  outline-offset: 2px;
+}
+
+.editor-workspace .editor-haptic-stack .compact-haptic-preview:disabled {
   opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .editor-workspace .video-stage .stage-title {
